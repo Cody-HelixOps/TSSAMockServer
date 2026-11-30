@@ -416,6 +416,7 @@ pages.connector = async () => {
         <label>Callback hosts entry</label><div class="row"><input id="cIp" value="${esc(u.hosts_ip)}" style="width:130px"><input id="cNames" value="${esc(u.hosts_names.join(' '))}" style="flex:1;min-width:260px"></div>
         <label>Other machines</label><label><input type="checkbox" id="cTake"> Take over from another machine (if HAC reports the connector running elsewhere)</label>
         <label>Catalogs and policies</label><label><input type="checkbox" id="cOnboard" checked> Then add the mock catalogs to HAC, create a patch policy per catalog, run it and sync the results</label>
+        <label></label><label><input type="checkbox" id="cStale"> Replace patch policies whose TSSA job is gone (deletes and recreates them in HAC, e.g. after the mock was reset)</label>
         <span></span><div class="row"><button class="btn primary" id="cSetup">Set up and start connector</button><span class="muted" id="cSigned"></span></div>
         <span></span><div class="muted" style="font-size:12px">Set up checks for an AdoptOpenJDK / Eclipse Temurin 17, 21 or 25 runtime and installs <span class="mono">${esc(s.java.winget_id)}</span> with winget if none is found
           (accepting its GPLv2+CE license), adds the hosts entry (Windows asks for administrator approval), signs in to HAC, sets the connector's TSSA host to the tunnel,
@@ -442,7 +443,7 @@ pages.connector = async () => {
   $('#cSetup').onclick = () => {
     const c = creds();
     if (!c.username && !c.access_key && !last?.helix.signed_in) return toast('Enter your Helix sign-in first.');
-    act('setup', { helix_url: $('#cUrl').value.trim(), install_dir: $('#cDir').value.trim(), hosts_ip: $('#cIp').value.trim(), hosts_names: $('#cNames').value.trim().split(/\s+/).filter(Boolean), take_over: $('#cTake').checked, onboard: $('#cOnboard').checked, ...c });
+    act('setup', { helix_url: $('#cUrl').value.trim(), install_dir: $('#cDir').value.trim(), hosts_ip: $('#cIp').value.trim(), hosts_names: $('#cNames').value.trim().split(/\s+/).filter(Boolean), take_over: $('#cTake').checked, onboard: $('#cOnboard').checked, replace_stale: $('#cStale').checked, ...c });
   };
   let last = s;
   const card = (k, v, sub) => `<div class="card"><div class="k">${k}</div><div style="margin:6px 0">${v}</div><div class="muted" style="font-size:12px;overflow-wrap:anywhere">${sub}</div></div>`;
@@ -467,7 +468,7 @@ pages.connector = async () => {
       ['catalogs', 'Add catalogs to HAC', x.helix.signed_in], ['policies', 'Create and run patch policies', x.helix.signed_in],
     ].filter(([, , show]) => show).map(([p, label]) => `<button class="btn" data-op="${p}" ${busy ? 'disabled' : ''}>${label}</button>`).join('')
       + (x.helix.signed_in ? `<button class="btn ghost" data-op="signout">Sign out of HAC</button>` : '');
-    $('#cBtns').querySelectorAll('button').forEach((b) => { b.onclick = () => act(b.dataset.op); });
+    $('#cBtns').querySelectorAll('button').forEach((b) => { b.onclick = () => act(b.dataset.op, b.dataset.op === 'policies' ? { replace_stale: $('#cStale').checked } : undefined); });
     $('#cSetup').disabled = busy;
     $('#cSigned').textContent = x.helix.signed_in ? `Signed in as ${x.helix.user || 'Helix user'}; the sign-in fields are optional.` : '';
     $('#cOpT').innerHTML = x.op.name ? `${esc(x.op.name)} ${x.op.running ? st('RUNNING') : st(x.op.ok ? 'COMPLETED' : 'FAILED')}` : 'Activity';
