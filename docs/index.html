@@ -64,7 +64,7 @@ footer { margin-top: 40px; padding: 24px 0 48px; border-top: 1px solid var(--lin
 </header>
 <div class="wrap">
   <nav>
-    <a href="#start">Quick start</a><a href="#hac">Connect HAC</a><a href="#inside">What's inside</a><a href="#cves">Real CVEs</a><a href="#status">What works</a><a href="#options">Options</a><a href="#trouble">Troubleshooting</a>
+    <a href="#start">Quick start</a><a href="#hac">Connect HAC</a><a href="#inside">What's inside</a><a href="#cves">Real CVEs</a><a href="#options">Options</a><a href="#trouble">Troubleshooting</a>
   </nav>
 
   <section id="start">
@@ -178,21 +178,6 @@ footer { margin-top: 40px; padding: 24px 0 48px; border-top: 1px solid var(--lin
     <pre><code>node tools/fetch-real-content.js
 node server.js --reset</code></pre>
     <p class="note">Network findings and appliances (ICMP, TLS settings, ESXi, FortiOS and similar) have no OS patch, so they stay unmapped. Without these files the mock uses made-up content.</p>
-  </section>
-
-  <section id="status">
-    <h2>What works</h2>
-    <div class="scroll"><table>
-      <tr><th>Area</th><th>Status</th><th>Notes</th></tr>
-      <tr><td>Connector sign-in and version check</td><td class="ok">Works</td><td>Real 26.3 session and <code>actuator/info</code> formats.</td></tr>
-      <tr><td>Server import</td><td class="ok">Works</td><td>Windows, then Linux one vendor at a time, then each server's details.</td></tr>
-      <tr><td>Windows patch catalog import</td><td class="ok">Works</td><td>Shows <b>Complete</b> about 15 seconds after it's added.</td></tr>
-      <tr><td>One-click connector setup</td><td class="ok">Works</td><td>Windows only. Tested with Eclipse Temurin 25.</td></tr>
-      <tr><td>Linux patch catalog import</td><td class="part">Not re-tested</td><td>The Red Hat formats now match a real server's, but haven't been imported into HAC since that change.</td></tr>
-      <tr><td>CVE automapping</td><td class="part">Not verified</td><td>The catalogs carry real CVEs; HAC's mapping hasn't been checked yet.</td></tr>
-      <tr><td>Results without clicking Sync</td><td class="no">No</td><td>HAC's notify endpoint rejects TSSA's run-finished callback, so catalogs import from their update status instead.</td></tr>
-    </table></div>
-    <p class="note">Tested on Windows against one HAC 26.3 tenant. The macOS launcher hasn't been run on a Mac yet.</p>
   </section>
 
   <section id="options">
