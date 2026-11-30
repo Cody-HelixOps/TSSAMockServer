@@ -282,16 +282,16 @@ generic "Other" findings.
 
 HAC takes **business services** from its Discovery connector, not from TSSA. It puts a TSSA server
 under a service when the server's short host name matches a Discovery host that belongs to that
-service. To make the mock servers show up under your services, create `data/server-names.json`
-that maps each mock server to a Discovery host name, then restart the mock and sync servers in HAC:
+service. `config/server-names.json` maps each mock server to such a host (set up for the demo
+tenant's Apex services). To use other hosts, put your own map in `data/server-names.json`, which
+wins over the one in `config/`, then restart the mock and sync servers in HAC:
 
 ```json
 { "win-web-01": "<discovered host>", "rhel-web-01": "<discovered host>", "ubu-k8s-01": "<discovered host>" }
 ```
 
 The mock server names are listed on the console's Servers page. In HAC, the hosts behind each
-service appear under Dashboard > Vulnerability > Top 10 Services at Risk > Impacted Assets. The file
-stays out of git because the host names belong to your tenant.
+service appear under Dashboard > Vulnerability > Top 10 Services at Risk > Impacted Assets.
 
 The **risk owner** is the role that owns the server: its ACL role and `ROLE_CREATED`. The mock
 spreads servers over Engineering, Database Mgmt., Servers, Network Management and Administrator. Set
