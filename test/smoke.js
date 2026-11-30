@@ -78,7 +78,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   const create = await req('POST', '/rest/api/v1/patching-jobs', { ...H, body: { name: `Smoke Patch Job ${Date.now()}`, catalog_id: cid, targets: { server_names: [winSrv.json.server_list[0].name] } } });
   check('POST /patching-jobs creates job', create.status === 201, create.json?.name);
-  const del = await req('DELETE', `/rest/api/v1/patching-jobs/${create.json.id}`, H);
+  const del = await req('DELETE', `/rest/api/v1/patching-jobs/${create.json.id?.job_id ?? create.json.id}`, H);
   check('DELETE /patching-jobs/{id}', del.status === 200);
 
   // Abort on the last catalog (SUSE) so the catalogs HAC imports keep a passed latest update.
