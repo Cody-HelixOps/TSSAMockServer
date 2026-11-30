@@ -19,6 +19,10 @@ You need [Node.js 18 or later](https://nodejs.org).
 - **Any system:** run `node start.js`. Add `--no-tunnel` to stay local, or `--no-browser` to skip
   opening the console.
 
+If a mock is already running (for example an older copy), the launcher stops it and starts this copy
+instead. The Cloudflare tunnel keeps running, so the Host Name in HAC stays the same. Add `--keep` to
+leave the running mock as it is.
+
 The first run downloads `cloudflared` into `bin/`, starts the mock and opens `http://localhost:9842`.
 The window shows the Host Name to enter in HAC. Press Ctrl+C there to stop the mock (the tunnel keeps
 running so the next start reuses its URL; `node server.js --stop-tunnel` stops it). Default sign-in:

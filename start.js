@@ -4,6 +4,8 @@
 //   node start.js               start the mock, download cloudflared if needed, open the console
 //   node start.js --no-tunnel   local only: no Cloudflare tunnel, nothing downloaded
 //   node start.js --no-browser  don't open the console
+//   node start.js --keep        if a mock is already running, leave it running (by default it is
+//                               stopped and this copy starts in its place)
 const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -36,6 +38,45 @@ function showDetails(info) {
   else console.log(` HAC connector:     no tunnel, so use this computer's name and port ${info?.https_port ?? 9843}`);
   console.log(' To stop:           press Ctrl+C here, or close this window');
   console.log('----------------------------------------------------------------\n');
+}
+
+// Process ids listening on the console port (the running mock's server.js).
+function listenerPids(port) {
+  const pids = new Set();
+  if (process.platform === 'win32') {
+    const out = spawnSync('netstat', ['-ano', '-p', 'tcp'], { encoding: 'utf8', windowsHide: true }).stdout || '';
+    for (const line of out.split(/\r?\n/)) {
+      const cols = line.trim().split(/\s+/);
+      if (cols[0] === 'TCP' && cols[1]?.endsWith(`:${port}`) && cols[3] === 'LISTENING') pids.add(Number(cols[4]));
+    }
+  } else {
+    const out = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8' }).stdout || '';
+    for (const p of out.split(/\s+/)) if (p) pids.add(Number(p));
+  }
+  pids.delete(process.pid);
+  pids.delete(0);
+  return [...pids];
+}
+
+// Stops an older mock so this copy's code runs. The Cloudflare tunnel is left running, and the
+// new server picks it up, so the HAC connector's Host Name stays the same.
+async function stopRunningMock() {
+  const pids = listenerPids(HTTP_PORT);
+  if (!pids.length) {
+    console.error(`Something answers on port ${HTTP_PORT}, but its process could not be found. Stop it and try again.`);
+    return false;
+  }
+  console.log(`Stopping the running mock (pid ${pids.join(', ')}) so this copy starts instead.`);
+  for (const pid of pids) {
+    if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/F'], { stdio: 'ignore', windowsHide: true });
+    else { try { process.kill(pid, 'SIGTERM'); } catch { /* already gone */ } }
+  }
+  for (let i = 0; i < 15; i++) {
+    await new Promise((res) => setTimeout(res, 1000));
+    if (!listenerPids(HTTP_PORT).length && !(await mockInfo())) return true;
+  }
+  console.error(`The old mock is still running on port ${HTTP_PORT}. Close its window and try again.`);
+  return false;
 }
 
 function cloudflaredOnPath() {
@@ -85,12 +126,14 @@ async function main() {
     process.exit(1);
   }
 
-  const running = await mockInfo();
-  if (running) {
-    console.log('Mock TSSA is already running.');
-    showDetails(running);
-    openBrowser();
-    return;
+  if (await mockInfo()) {
+    if (args.has('--keep')) {
+      console.log('Mock TSSA is already running.');
+      showDetails(await mockInfo());
+      openBrowser();
+      return;
+    }
+    if (!(await stopRunningMock())) process.exit(1);
   }
 
   const tunnel = !args.has('--no-tunnel') && await ensureCloudflared();
