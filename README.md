@@ -314,7 +314,8 @@ After changing the map:
    with 0 missing patches; they're leftovers.
 2. On the Discovery connector, choose Action > Evaluate now.
 3. Run the patch policies and Sync. Windows and Linux need their own policies, and a policy that
-   targets individual assets needs them selected again.
+   targets individual assets needs them selected again. The HAC Connector page's **Create and run
+   patch policies** button does this: one policy per catalog, each targeting that catalog's smart group.
 4. Check that Discovered Assets shows a TSSA Asset Name, Managed Assets shows missing patches, and
    the dashboard lists the services. Set the failure rate to 0 on the console's Settings page while
    testing (by default 8% of targets fail), and note that `win-app-03` always fails (its agent is
@@ -378,7 +379,8 @@ lib/engine.js         Job run simulator: timelines, log messages, results, side 
 lib/rest.js           TSSA REST API (/rest/api/v1|v2)
 lib/soap.js           BLCLI SOAP web services
 lib/notify.js         Job callbacks to HAC's notification URLs
-lib/connector.js      HAC Connector page: Java, hosts file, HAC sign-in, connector download and start
+lib/connector.js      HAC Connector page: Java, hosts file, HAC sign-in, connector download and start,
+                      catalogs and patch policies in HAC
 public/               Web console (vanilla JS)
 tools/                capture-real-tssa.ps1, fetch-real-content.js
 test/smoke.js         End-to-end smoke test

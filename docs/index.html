@@ -104,7 +104,7 @@ footer { margin-top: 40px; padding: 24px 0 48px; border-top: 1px solid var(--lin
           <li>Enter your Helix URL and sign-in (user name and password, or an access key).</li>
           <li>Click <b>Set up and start connector</b>.</li>
         </ol>
-        <p class="note">It finds or installs an Eclipse Temurin 17, 21 or 25 runtime, adds the connector's callback hosts-file entry (Windows asks for approval), points the tenant's Server Automation connector at the tunnel, then downloads and starts it. Your Helix credentials stay in memory, and the page refuses requests that don't come from this computer.</p>
+        <p class="note">It finds or installs an Eclipse Temurin 17, 21 or 25 runtime, adds the connector's callback hosts-file entry (Windows asks for approval), points the tenant's Server Automation connector at the tunnel, then downloads and starts it. It then adds the mock's patch catalogs to HAC, creates a patch policy per catalog, runs it and syncs the results. Your Helix credentials stay in memory, and the page refuses requests that don't come from this computer.</p>
       </div>
       <div class="card">
         <h3>By hand</h3>

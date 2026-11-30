@@ -106,6 +106,17 @@ folder, and click **Set up and start connector**. It runs these steps, logging e
 5. **Package.** Downloads the connector package into the install folder (default
    `mock-tssa\connector`), writes `host=`, `port=443` and `protocol=https`, stops any other copy
    running on this machine (copies share HAC's worker id), and starts it.
+6. **Catalogs.** Adds each mock catalog that HAC doesn't have yet (Add Catalog with the schedule
+   skipped) and waits until HAC shows it Complete. It first waits a few minutes, if needed, for HAC
+   to reach the mock through the new connector.
+7. **Patch policies.** Creates a patch policy named `Mock TSSA - <catalog>` for each catalog that has
+   none, targeting the smart group `/Servers/Smart Groups/<catalog> Servers`. Windows policies cover
+   security patches. It then runs each policy, waits for it to finish (up to 15 minutes) and syncs
+   the results, which creates HAC's missing-patch records.
+
+Untick **Then add the mock catalogs…** to stop after step 5. While you're signed in, the **Add
+catalogs to HAC** and **Create and run patch policies** buttons run steps 6 and 7 on their own, for
+example after a server rename. Existing policies for a catalog are reused, not changed.
 
 If HAC reports the connector running on another machine, Set up stops and says so. Stop that copy,
 or tick **Take over from another machine**.
