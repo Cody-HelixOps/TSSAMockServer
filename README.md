@@ -24,6 +24,9 @@ The window shows the Host Name to enter in HAC. Press Ctrl+C there to stop the m
 running so the next start reuses its URL; `node server.js --stop-tunnel` stops it). Default sign-in:
 `BLAdmin`, role `BLAdmins`, password `password`.
 
+The [project site](https://cody-helixops.github.io/TSSAMockServer/) has a walkthrough and a table of
+what works.
+
 **Connecting a HAC tenant?** Follow [INSTALL.md](INSTALL.md), a step-by-step guide from a clean
 Windows machine to HAC importing the mock's servers and catalogs. The console's **HAC Connector**
 page (`http://localhost:9842/#connector`, Windows, from the mock's own machine only) does the
