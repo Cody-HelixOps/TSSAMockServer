@@ -399,6 +399,121 @@ pages.autosync = async () => {
   };
 };
 
+// --- HAC connector --------------------------------------------------------------------------
+// Sets up the on-prem Server Automation connector against the mock. The server only answers these
+// calls from this machine's browser at localhost (they never go through the Cloudflare tunnel).
+const conn = async (method, path, body) => {
+  const r = await fetch(`/mock/connector${path ? `/${path}` : ''}`, { method, headers: { 'x-mock-ui': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+};
+const okSt = (ok, yes, no) => `<span class="st ${ok ? 'ok' : 'err'}">${esc(ok ? yes : no)}</span>`;
+
+pages.connector = async () => {
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  if (!local) {
+    $('#main').innerHTML = `<h1>HAC Connector</h1><div class="panel"><div class="panel-body">This page sets up software on the mock's machine, so it only works from that machine's own browser at
+      <a href="http://localhost:9842/#connector">http://localhost:9842/#connector</a>.</div></div>`;
+    return;
+  }
+  $('#main').innerHTML = '<h1>HAC Connector</h1><p class="sub">Checking Java, the hosts file and the connector…</p>';
+  let s;
+  try { s = await conn('GET', 'status'); } catch (e) { $('#main').innerHTML = `<h1>HAC Connector</h1><p class="sub">${esc(e.message)}</p>`; return; }
+  if (go.page !== 'connector') return;
+  const u = s.setup;
+  $('#main').innerHTML = `<h1>HAC Connector</h1>
+    <p class="sub">Installs the Helix Automation Console <b>Server Automation Connector</b> on this machine, points it at this mock through the Cloudflare tunnel, and starts it.
+      Helix credentials stay in memory and are never saved.</p>
+    <div class="cards" id="cCards"></div>
+    <div class="panel"><div class="panel-head"><h2>Set up</h2><div class="row" id="cBtns"></div></div>
+      <div class="panel-body form">
+        <label>Helix URL</label><input id="cUrl" value="${esc(u.helix_url)}" placeholder="https://<tenant>.onbmc.com">
+        <label>Sign in with</label><select id="cAuth"><option value="pw">Helix user name and password</option><option value="key">Helix access key</option></select>
+        <label id="cL1">User name</label><input id="cUser" value="${esc(u.username)}" autocomplete="username">
+        <label id="cL2">Password</label><input id="cPass" type="password" autocomplete="current-password">
+        <label>Install folder</label><input id="cDir" value="${esc(u.install_dir)}">
+        <label>Callback hosts entry</label><div class="row"><input id="cIp" value="${esc(u.hosts_ip)}" style="width:130px"><input id="cNames" value="${esc(u.hosts_names.join(' '))}" style="flex:1;min-width:260px"></div>
+        <label>Other machines</label><label><input type="checkbox" id="cTake"> Take over from another machine (if HAC reports the connector running elsewhere)</label>
+        <span></span><div class="row"><button class="btn primary" id="cSetup">Set up and start connector</button><span class="muted" id="cSigned"></span></div>
+        <span></span><div class="muted" style="font-size:12px">Set up checks for an AdoptOpenJDK / Eclipse Temurin 17, 21 or 25 runtime and installs <span class="mono">${esc(s.java.winget_id)}</span> with winget if none is found
+          (accepting its GPLv2+CE license), adds the hosts entry (Windows asks for administrator approval), signs in to HAC, sets the connector's TSSA host to the tunnel,
+          downloads the package into the install folder, and starts it. Any other running copy of the connector is stopped first: copies share HAC's worker id.</div>
+      </div></div>
+    <div class="grid2">
+      <div class="panel"><div class="panel-head"><h2 id="cOpT">Activity</h2></div><div class="log" id="cOp" style="border-radius:0"></div></div>
+      <div class="panel"><div class="panel-head"><h2>Connector log</h2><span class="muted mono" id="cLogF"></span></div><div class="log" id="cLog" style="border-radius:0"></div></div>
+    </div>`;
+  const auth = () => $('#cAuth').value;
+  $('#cAuth').onchange = () => {
+    const key = auth() === 'key';
+    $('#cL1').textContent = key ? 'Access key' : 'User name'; $('#cL2').textContent = key ? 'Secret key' : 'Password';
+    $('#cUser').value = key ? '' : u.username; $('#cPass').value = '';
+  };
+  const creds = () => {
+    const a = $('#cUser').value.trim(); const b = $('#cPass').value;
+    if (!a || !b) return {};
+    return auth() === 'key' ? { access_key: a, secret_key: b } : { username: a, password: b };
+  };
+  const act = async (path, body) => {
+    try { await conn('POST', path, body); $('#cPass').value = ''; draw(); } catch (e) { toast(e.message); }
+  };
+  $('#cSetup').onclick = () => {
+    const c = creds();
+    if (!c.username && !c.access_key && !last?.helix.signed_in) return toast('Enter your Helix sign-in first.');
+    act('setup', { helix_url: $('#cUrl').value.trim(), install_dir: $('#cDir').value.trim(), hosts_ip: $('#cIp').value.trim(), hosts_names: $('#cNames').value.trim().split(/\s+/).filter(Boolean), take_over: $('#cTake').checked, ...c });
+  };
+  let last = s;
+  const card = (k, v, sub) => `<div class="card"><div class="k">${k}</div><div style="margin:6px 0">${v}</div><div class="muted" style="font-size:12px;overflow-wrap:anywhere">${sub}</div></div>`;
+  const render = (x) => {
+    last = x;
+    const j = x.java.best;
+    const procs = x.connector.processes;
+    const ours = procs.find((p) => p.ours);
+    const others = procs.filter((p) => !p.ours);
+    $('#cCards').innerHTML = [
+      card('Java runtime', okSt(!!j, `${j?.vendor} ${j?.major}`, 'Not installed'), j ? esc(j.path) : `Needs ${esc(x.java.required)}`),
+      card('Hosts file', okSt(x.hosts.ok, 'Entry present', 'Missing'), x.hosts.names.map((n) => `${esc(n.name)} → ${esc(n.ip || 'not set')}`).join('<br>')),
+      card('Tunnel', okSt(x.tunnel.status === 'connected', 'Connected', x.tunnel.status || 'Off'), esc(x.tunnel.host || '')),
+      card('HAC', okSt(x.helix.signed_in, 'Signed in', 'Not signed in'), esc(x.helix.signed_in ? `${x.helix.user || ''} · ${x.helix.url}` : (x.connector.hac ? `Connector ${x.connector.hac.id}` : ''))),
+      card('Connector', okSt(!!ours, `Running (pid ${ours?.pid})`, x.connector.installed ? 'Stopped' : 'Not installed'),
+        `${esc(x.connector.dir)}${x.connector.installed ? `<br>host=${esc(x.connector.host || '?')} ${x.connector.host_matches_tunnel ? '' : '<b style="color:var(--err)">(not the tunnel)</b>'}` : ''}${others.length ? `<br><b style="color:var(--warn)">Also running elsewhere: ${others.map((p) => `pid ${p.pid}${p.dir ? ` (${esc(p.dir)})` : ''}`).join(', ')}</b>` : ''}`),
+    ].join('');
+    const busy = x.op.running;
+    $('#cBtns').innerHTML = [
+      ['java', 'Install Java', !j], ['hosts', 'Add hosts entry', !x.hosts.ok], ['retarget', 'Point at current tunnel', x.connector.installed && !x.connector.host_matches_tunnel],
+      ['start', 'Start', x.connector.installed && !ours], ['restart', 'Restart', !!ours], ['stop', 'Stop', procs.length > 0],
+    ].filter(([, , show]) => show).map(([p, label]) => `<button class="btn" data-op="${p}" ${busy ? 'disabled' : ''}>${label}</button>`).join('')
+      + (x.helix.signed_in ? `<button class="btn ghost" data-op="signout">Sign out of HAC</button>` : '');
+    $('#cBtns').querySelectorAll('button').forEach((b) => { b.onclick = () => act(b.dataset.op); });
+    $('#cSetup').disabled = busy;
+    $('#cSigned').textContent = x.helix.signed_in ? `Signed in as ${x.helix.user || 'Helix user'}; the sign-in fields are optional.` : '';
+    $('#cOpT').innerHTML = x.op.name ? `${esc(x.op.name)} ${x.op.running ? st('RUNNING') : st(x.op.ok ? 'COMPLETED' : 'FAILED')}` : 'Activity';
+    const opEl = $('#cOp');
+    const atEnd = opEl.scrollTop + opEl.clientHeight >= opEl.scrollHeight - 20;
+    opEl.innerHTML = x.op.logs.map((l) => `<div class="${/ERROR/.test(l) ? 'ERROR' : /WARNING/.test(l) ? 'WARNING' : ''}">${esc(l)}</div>`).join('') || '<div class="t">Nothing run yet.</div>';
+    if (atEnd) opEl.scrollTop = opEl.scrollHeight;
+    $('#cLogF').textContent = x.connector.installed ? 'logs\\tssa_connector.log (INFO and above, credentials masked)' : '';
+    $('#cLog').innerHTML = x.connector.log.map((l) => `<div class="${/\sERROR\s/.test(l) ? 'ERROR' : /\sWARN\s/.test(l) ? 'WARNING' : ''}">${esc(l)}</div>`).join('') || '<div class="t">No connector log yet.</div>';
+    $('#cLog').scrollTop = $('#cLog').scrollHeight;
+  };
+  const draw = async () => {
+    if (go.page !== 'connector') return;
+    try { render(await conn('GET', 'status')); } catch { /* server restarting */ }
+  };
+  render(s);
+  timer = setInterval(draw, 2000);
+};
+
+async function pollConnectorBadge() {
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return;
+  try {
+    const x = await conn('GET', 'status');
+    const bad = x.connector.installed && (!x.connector.processes.some((p) => p.ours) || !x.connector.host_matches_tunnel);
+    $('#connBadge').hidden = !bad;
+  } catch { /* server restarting */ }
+}
+
 // --- settings -------------------------------------------------------------------------------
 pages.settings = async () => {
   const s = await mock('GET', 'settings');
@@ -434,6 +549,7 @@ pages.settings = async () => {
 setInterval(() => { $('#clock').textContent = new Date().toLocaleTimeString(); }, 1000);
 setInterval(pollInspector, 2000);
 setInterval(pollCallbacks, 3000);
+setInterval(pollConnectorBadge, 15000);
 (async () => {
   await session();
   const info = await mock('GET', 'info');

@@ -8,5 +8,8 @@ bin/
 tssa-capture/
 node_modules/
 
+# Connector package downloaded by the HAC Connector page (holds HAC credentials)
+connector/
+
 # Local notes about a specific tenant
 HAC-connector-original-settings.md

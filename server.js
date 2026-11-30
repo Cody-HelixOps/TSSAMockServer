@@ -16,6 +16,7 @@ const rest = require('./lib/rest');
 const soap = require('./lib/soap');
 const notify = require('./lib/notify');
 const helix = require('./lib/helix-connector');
+const connector = require('./lib/connector');
 const { iso } = require('./lib/util');
 
 const HTTPS_PORT = Number(process.env.MOCK_HTTPS_PORT || 9843);
@@ -34,6 +35,7 @@ const tunnel = { pid: null, provider: null, mode: null, url: null, host: null, p
 store.init({ reset: process.argv.includes('--reset') });
 if (store.seeded) seedHistory();
 notify.init();
+connector.init({ tunnel: () => tunnel });
 
 // --- request inspector -----------------------------------------------------
 const inspector = [];
@@ -141,7 +143,7 @@ async function onRequest(req, res) {
 
   let out;
   try {
-    out = (await helix.forward(req)) || mockApi(req) || (await rest.handle(req)) || soap.handle(req) || staticFile(req);
+    out = (await connector.handle(req)) || (await helix.forward(req)) || mockApi(req) || (await rest.handle(req)) || soap.handle(req) || staticFile(req);
   } catch (e) {
     console.error(e);
     out = { status: 500, body: rest.errBody(500, e.message, req.path) };

@@ -17,6 +17,11 @@ Host Name to enter in HAC. Press Ctrl+C there to stop. Default sign-in: `BLAdmin
 
 The [project site](https://cody-helixops.github.io/TSSAMockServer/) has a walkthrough and a status table.
 
+**Connecting a HAC tenant on Windows:** follow [INSTALL.md](INSTALL.md). The console's **HAC Connector**
+page (`http://localhost:9842/#connector`, from the mock's own machine only) does the connector part in one
+click. It installs an Eclipse Temurin runtime if needed, adds the callback hosts-file entry, points the
+tenant's Server Automation connector at the tunnel, and downloads and starts it.
+
 ## About
 
 A self-contained, zero-dependency Node.js service that pretends to be a TrueSight Server
