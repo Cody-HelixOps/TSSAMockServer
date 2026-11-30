@@ -76,7 +76,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const ev = await req('GET', `/rest/api/v1/nshscript-jobs/${job.id}/jobruns/${run.json.job_run_id}/events`, H);
   check('GET jobruns/{rid}/events streams log', ev.json?.events.length > 0, `${ev.json?.events.length} events so far`);
 
-  const create = await req('POST', '/rest/api/v1/patching-jobs', { ...H, body: { name: `Smoke Patch Job ${Date.now()}`, catalog_id: cid, targets: { server_names: ['win-web-01.mock.lab'] } } });
+  const create = await req('POST', '/rest/api/v1/patching-jobs', { ...H, body: { name: `Smoke Patch Job ${Date.now()}`, catalog_id: cid, targets: { server_names: [winSrv.json.server_list[0].name] } } });
   check('POST /patching-jobs creates job', create.status === 201, create.json?.name);
   const del = await req('DELETE', `/rest/api/v1/patching-jobs/${create.json.id}`, H);
   check('DELETE /patching-jobs/{id}', del.status === 200);
@@ -124,7 +124,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const ar = await req('POST', '/services/AssumeRoleService', { raw: soap('<assumeRole><roleName>BLAdmins</roleName></assumeRole>', sid), headers: { 'Content-Type': 'text/xml' } });
   check('SOAP AssumeRoleService', ar.status === 200);
   const ls = await cli('Server', 'listAllServers', [], sid);
-  check('BLCLI Server listAllServers', /win-web-01/.test(ls.text));
+  check('BLCLI Server listAllServers', ls.text.includes(servers.json.server_list[0].name));
   const key = await cli('NSHScriptJob', 'getDBKeyByGroupAndName', ['/Workspace/Jobs/Operations', 'Get Disk Usage - Linux'], sid);
   const dbkey = (key.text.match(/returnValue[^>]*>([^<]+)</) || [])[1];
   check('BLCLI NSHScriptJob getDBKeyByGroupAndName', /SJobModelKeyImpl/.test(dbkey || ''), dbkey);

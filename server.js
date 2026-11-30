@@ -248,7 +248,10 @@ function isOurTunnel(st) {
   try {
     cmd = process.platform === 'win32'
       ? execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId=${Number(st.pid)}").CommandLine`], { encoding: 'utf8', windowsHide: true })
-      : fs.readFileSync(`/proc/${Number(st.pid)}/cmdline`, 'utf8').replace(/\0/g, ' ');
+      : fs.existsSync(`/proc/${Number(st.pid)}/cmdline`)
+        ? fs.readFileSync(`/proc/${Number(st.pid)}/cmdline`, 'utf8').replace(/\0/g, ' ')
+        // macOS has no /proc.
+        : execFileSync('ps', ['-o', 'command=', '-p', String(Number(st.pid))], { encoding: 'utf8' });
   } catch { return false; }
   return /cloudflared/i.test(cmd) && (st.mode === 'named' ? /--token/.test(cmd) : cmd.includes(`--url ${st.target}`));
 }

@@ -280,15 +280,45 @@ generic "Other" findings.
 
 ### Services at risk and risk owners
 
-HAC takes **business services** from its Discovery connector, not from TSSA. It puts a TSSA server
-under a service when the server's short host name matches a Discovery host that belongs to that
-service. `config/server-names.json` maps each mock server to such a host (set up for the demo
-tenant's Apex services). To use other hosts, put your own map in `data/server-names.json`, which
-wins over the one in `config/`, then restart the mock and sync servers in HAC:
+HAC takes **business services** from its Discovery connector, not from TSSA. Three links have to
+exist before the Patch dashboard's Top 10 Services at Risk shows anything:
+
+1. Service to host: the Discovery service model lists the host.
+2. Host to TSSA asset: HAC links a discovered host to a TSSA managed asset by short host name. Case
+   and domain don't matter, and the IP doesn't have to match. A linked host shows as `ENROLLED`
+   with a TSSA Asset Name on Assets > Discovered Assets.
+3. Asset to patches: a patch policy run and Sync create missing-patch records on the asset.
+
+`config/server-names.json` gives the mock servers the names of Discovery hosts that belong to the
+demo tenant's Apex services. To use other hosts, put your own map in `data/server-names.json` (or
+`server-identities.json` in the mock's folder), which wins over the one in `config/`. An entry is
+either a host name or `{ "name": ..., "ip_address": ... }`:
 
 ```json
-{ "win-web-01": "<discovered host>", "rhel-web-01": "<discovered host>", "ubu-k8s-01": "<discovered host>" }
+{
+  "win-web-01": "<discovered host>",
+  "rhel-web-01": { "name": "<discovered host>", "ip_address": "10.1.2.3" }
+}
 ```
+
+HAC keeps matching a TSSA asset by the first name it saw for that server id, so a renamed server
+also gets a **new server id**. Its missing patches, groups, job targets and run history move with
+it. Each mock server and host name pair keeps its own id across restarts, and removing an entry
+gives the server back its `*.mock.lab` name and original id. Don't switch a server back and forth
+between names.
+
+After changing the map:
+
+1. Restart the mock and let the TSSA connector collect (or run it now from Configuration >
+   Connectors). Managed Assets shows new assets under the new names. The old ones stay for a while
+   with 0 missing patches; they're leftovers.
+2. On the Discovery connector, choose Action > Evaluate now.
+3. Run the patch policies and Sync. Windows and Linux need their own policies, and a policy that
+   targets individual assets needs them selected again.
+4. Check that Discovered Assets shows a TSSA Asset Name, Managed Assets shows missing patches, and
+   the dashboard lists the services. Set the failure rate to 0 on the console's Settings page while
+   testing (by default 8% of targets fail), and note that `win-app-03` always fails (its agent is
+   down on purpose).
 
 The mock server names are listed on the console's Servers page. In HAC, the hosts behind each
 service appear under Dashboard > Vulnerability > Top 10 Services at Risk > Impacted Assets.
