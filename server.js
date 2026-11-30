@@ -15,7 +15,6 @@ const engine = require('./lib/engine');
 const rest = require('./lib/rest');
 const soap = require('./lib/soap');
 const notify = require('./lib/notify');
-const helix = require('./lib/helix-connector');
 const connector = require('./lib/connector');
 const { iso } = require('./lib/util');
 
@@ -98,15 +97,10 @@ function mockApi(req) {
     const job = store.job(run.job_id);
     return { status: 200, body: { run_id: run.id, end_time: iso(run.end_time), callbacks: notify.targetsFor(run).map((n) => n.url), job: job.name } };
   }
-  if (p === 'compliance-reset' && req.method === 'POST') {
-    for (const s of store.state.servers) delete s.compliance_fixed;
-    store.saveSoon();
-    return { status: 200, body: { reset: true } };
-  }
   if (p === 'reset' && req.method === 'POST') { store.reset(); seedHistory(); return { status: 200, body: { reset: true } }; }
   if (p === 'routes') return { status: 200, body: { rest: rest.listRoutes(), blcli: soap.listCommands() } };
   if (p === 'sessions') return { status: 200, body: { sessions: [...store.sessions.values()].map((s) => ({ user: s.user, role: s.role, created: iso(s.created), expires: iso(s.expires), id: `${s.id.slice(0, 8)}...` })) } };
-  if (p === 'info') return { status: 200, body: { tunnel, helix: helix.status(), https_port: HTTPS_PORT, http_port: HTTP_PORT, hostnames: certHosts(), cert_file: fs.existsSync(path.join(CERT_DIR, 'mock-tssa.crt')) ? path.join(CERT_DIR, 'mock-tssa.crt') : null, version: store.settings.tssa_version } };
+  if (p === 'info') return { status: 200, body: { tunnel, https_port: HTTPS_PORT, http_port: HTTP_PORT, hostnames: certHosts(), cert_file: fs.existsSync(path.join(CERT_DIR, 'mock-tssa.crt')) ? path.join(CERT_DIR, 'mock-tssa.crt') : null, version: store.settings.tssa_version } };
   return { status: 404, body: { error: 'unknown mock endpoint' } };
 }
 
@@ -143,7 +137,7 @@ async function onRequest(req, res) {
 
   let out;
   try {
-    out = (await connector.handle(req)) || (await helix.forward(req)) || mockApi(req) || (await rest.handle(req)) || soap.handle(req) || staticFile(req);
+    out = (await connector.handle(req)) || mockApi(req) || (await rest.handle(req)) || soap.handle(req) || staticFile(req);
   } catch (e) {
     console.error(e);
     out = { status: 500, body: rest.errBody(500, e.message, req.path) };
@@ -359,4 +353,3 @@ if (HTTP_PORT) {
   http.createServer(onRequest).listen(HTTP_PORT, BIND, () => console.log(`Mock TSSA HTTP  listening on http://localhost:${HTTP_PORT}   (web console)`));
 }
 console.log(`TSSA version ${store.settings.tssa_version}; ${store.state.servers.length} servers, ${store.state.catalogs.length} patch catalogs, ${store.state.jobs.length} jobs, ${store.state.runs.length} job runs. strict_auth=${store.settings.strict_auth}`);
-helix.start({ rest, httpPort: HTTP_PORT });

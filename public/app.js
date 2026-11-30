@@ -77,7 +77,6 @@ pages.dashboard = async () => {
     <div class="grid2">
       <div class="panel"><div class="panel-head"><h2>HAC connector settings</h2></div><div class="panel-body kv">
         <div>Cloudflare tunnel</div><div>${info.tunnel.provider ? `${st(info.tunnel.status === 'connected' ? 'ok' : info.tunnel.status === 'error' ? 'err' : 'warn').replace(/>(ok|warn|err)</, `>${esc(info.tunnel.status)}<`)} <span class="mono">${esc(info.tunnel.url || '')}</span>${info.tunnel.error ? `<div class="muted">${esc(info.tunnel.error)}</div>` : ''}` : '<span class="muted">disabled (MOCK_TUNNEL=off)</span>'}</div>
-        <div>Helix connector</div><div>${info.helix ? `${st(info.helix.status === 'connected' ? 'ok' : info.helix.status === 'error' || info.helix.status === 'login-failed' ? 'err' : 'warn').replace(/>(ok|warn|err)</, `>${esc(info.helix.status)}<`)} <span class="mono">${esc(info.helix.workerId || '')}</span>${info.helix.lastError ? `<div class="muted">${esc(info.helix.lastError)}</div>` : ''}` : '<span class="muted">not running</span>'}</div>
         <div>Host Name</div><div class="mono">${info.tunnel.host ? esc(info.tunnel.host) : `${esc(info.hostnames.dns.filter((d) => d !== 'localhost')[0] || 'localhost')} <span class="muted">(or ${esc(info.hostnames.ip.filter((i) => i !== '127.0.0.1').join(', '))})</span>`}</div>
         <div>Application Port</div><div class="mono">${info.tunnel.host ? 443 : info.https_port}</div>
         <div>Role Name</div><div class="mono">BLAdmins</div>
@@ -186,7 +185,7 @@ pages.jobs = async () => {
       return `<tr><th colspan=6 class="mono">${esc(g)}</th></tr>${list.map((j) => `<tr><td><b>${esc(j.name)}</b><div class="muted">${esc(j.description)}</div></td><td>${esc(j.job_type_label)}</td>
         <td>${j.targets.servers.length ? `${j.targets.servers.length} server(s)` : ''} ${j.targets.groups.map((x) => esc(x.name)).join(', ')}</td>
         <td>${j.last_job_run ? `${st(j.last_job_run.status)}<div class="muted">${fmt(j.last_job_run.start_time)}</div>` : '<span class="muted">never run</span>'}</td>
-        <td>${j.run_count} run(s)</td><td class="row"><button class="btn sm primary" onclick="execJob(${j.job_id})">Execute</button><button class="btn sm" onclick="openJob(${j.job_id})">Details</button></td></tr>`).join('')}`;
+        <td>${j.run_count} run(s)</td><td class="row"><button class="btn sm primary" onclick="execJob(${j.id})">Execute</button><button class="btn sm" onclick="openJob(${j.id})">Details</button></td></tr>`).join('')}`;
     }).join('');
   };
   $('#jq').oninput = draw; draw();
@@ -204,8 +203,8 @@ window.openJob = async (id) => {
     : j.nsh_script ? [['NSH script', `${j.nsh_script.group_path}/${j.nsh_script.name}`], ['Arguments', j.arguments.join(' ')]]
       : j.blpackage ? [['BLPackage', `${j.blpackage.group_path}/${j.blpackage.name}`], ['Phases', (j.phases || []).join(', ')]]
         : j.template ? [['Template', j.template.name]] : j.member_jobs ? [['Member jobs', j.member_jobs.map((m) => m.name).join(' → ')]] : [];
-  drawer(j.name, `<div class="row" style="margin-bottom:12px"><button class="btn primary" onclick="execJob(${j.job_id})">Execute</button><button class="btn danger" onclick="delJob(${j.job_id})">Delete</button></div>
-    <div class="kv">${[['Type', j.job_type_label], ['Group', j.group_path], ['Job ID', j.job_id], ['DBKey', j.db_key], ['Created', `${fmt(j.date_created)} by ${j.created_by}`], ...extra,
+  drawer(j.name, `<div class="row" style="margin-bottom:12px"><button class="btn primary" onclick="execJob(${j.id})">Execute</button><button class="btn danger" onclick="delJob(${j.id})">Delete</button></div>
+    <div class="kv">${[['Type', j.job_type_label], ['Group', j.group_path], ['Job ID', j.id], ['DBKey', j.db_key], ['Created', `${fmt(j.date_created)} by ${j.created_by}`], ...extra,
     ['Target servers', j.targets.servers.map((s) => s.name).join(', ') || '—'], ['Target groups', j.targets.groups.map((g) => g.path).join(', ') || '—'],
     ['Schedules', j.schedules.map((s) => `${s.type} ${s.description} (next ${fmt(s.next_run)})`).join('; ') || '—']].map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>
     <h3>Job runs</h3>${runsTable(runs.job_runs)}`);
@@ -226,7 +225,7 @@ window.newJob = async () => {
     <label class="t-NSH_SCRIPT_JOB">Arguments</label><input class="t-NSH_SCRIPT_JOB" id="nArgs" placeholder="space separated">
     <label class="t-DEPLOY_JOB">BLPackage</label><select class="t-DEPLOY_JOB" id="nPkg">${pkgs.blpackages.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
     <label class="t-COMPLIANCE_JOB">Template</label><select class="t-COMPLIANCE_JOB" id="nTpl">${tpls.templates.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
-    <label class="t-BATCH_JOB">Member jobs</label><div class="chips t-BATCH_JOB">${jobs.jobs.filter((x) => x.job_type !== 'BATCH_JOB').map((x) => `<label><input type="checkbox" name="nMem" value="${x.job_id}">${esc(x.name)}</label>`).join('')}</div>
+    <label class="t-BATCH_JOB">Member jobs</label><div class="chips t-BATCH_JOB">${jobs.jobs.filter((x) => x.job_type !== 'BATCH_JOB').map((x) => `<label><input type="checkbox" name="nMem" value="${x.id}">${esc(x.name)}</label>`).join('')}</div>
     <label>Target groups</label><div class="chips">${groups.groups.map((g) => `<label><input type="checkbox" name="nG" value="${g.id}">${esc(g.name)}</label>`).join('')}</div>
     <label>Target servers</label><div class="chips">${servers.servers.map((s) => `<label><input type="checkbox" name="nS" value="${s.id}">${esc(s.name.split('.')[0])}</label>`).join('')}</div>
     <span></span><div class="row"><button class="btn primary" id="nSave">Create</button><button class="btn" id="nSaveRun">Create and execute</button></div></div>`);
@@ -241,7 +240,7 @@ window.newJob = async () => {
     try {
       const j = await api('POST', '/jobs', body);
       toast(`Created job ${j.name}`);
-      if (run) execJob(j.job_id); else { $('#drawer').hidden = true; go('jobs'); }
+      if (run) execJob(j.id); else { $('#drawer').hidden = true; go('jobs'); }
     } catch (e) { toast(e.message); }
   };
   $('#nSave').onclick = () => save(false); $('#nSaveRun').onclick = () => save(true);
@@ -380,25 +379,6 @@ async function pollCallbacks() {
   } catch { /* server restarting */ }
 }
 
-// --- HAC Auto-Sync -----------------------------------------------------------------------------
-pages.autosync = async () => {
-  const code = await (await fetch('hac-auto-sync.js')).text();
-  if (go.page !== 'autosync') return;
-  $('#main').innerHTML = `<h1>HAC Auto-Sync</h1><p class="sub">HAC shows a run's results only after someone clicks <b>Sync</b>. This script clicks it for you, every 30 seconds, while your signed-in HAC tab stays open.</p>
-    <div class="panel"><div class="panel-head"><h2>Start it</h2><button class="btn primary" id="asCopy">Copy script</button></div>
-    <div class="panel-body"><ol>
-      <li>Open HAC and sign in.</li>
-      <li>Press F12 and open the <b>Console</b> tab.</li>
-      <li>Paste the script and press Enter. If the browser refuses the paste, type <span class="mono">allow pasting</span> first.</li>
-      <li>Check that an Auto-Sync box appears at the bottom right of HAC, then close the console.</li>
-    </ol><p class="sub">Keep the tab open. It can be in the background. Reloading HAC stops the script, so paste it again afterwards. It stops by itself after 8 hours, and the box has a Stop button.</p></div>
-    <pre class="code" style="border:0;margin:0;max-height:420px">${esc(code)}</pre></div>`;
-  $('#asCopy').onclick = async () => {
-    try { await navigator.clipboard.writeText(code); toast('Script copied'); }
-    catch { toast("Couldn't copy. Select the script below and copy it by hand."); }
-  };
-};
-
 // --- HAC connector --------------------------------------------------------------------------
 // Sets up the on-prem Server Automation connector against the mock. The server only answers these
 // calls from this machine's browser at localhost (they never go through the Cloudflare tunnel).
@@ -531,7 +511,7 @@ pages.settings = async () => {
       <label>Send job callbacks</label><label><input type="checkbox" id="sNotify" ${s.notifications_enabled !== false ? 'checked' : ''}> POST to HAC's notification_url when runs start and finish</label>
       <label>Connector URL</label><input id="sConn" value="${esc(s.connector_url || '')}" placeholder="https://localhost:8443">
       <label>Update catalog on schedule save</label><label><input type="checkbox" id="sUpd" ${s.update_on_schedule_save ? 'checked' : ''}> run a catalog update when HAC saves a schedule</label>
-      <span></span><div class="row"><button class="btn primary" id="sSave">Save</button><button class="btn" id="sCompl">Undo compliance remediation</button><button class="btn danger" id="sReset">Reset all data</button></div>
+      <span></span><div class="row"><button class="btn primary" id="sSave">Save</button><button class="btn danger" id="sReset">Reset all data</button></div>
     </div></div>
     <div class="grid2"><div class="panel"><div class="panel-head"><h2>REST endpoints (${routes.rest.length})</h2></div><div class="scroll" style="max-height:360px"><pre class="code" style="border:0;max-height:none">${esc(routes.rest.join('\n'))}</pre></div></div>
     <div class="panel"><div class="panel-head"><h2>BLCLI commands (${routes.blcli.length})</h2></div><div class="scroll" style="max-height:360px"><pre class="code" style="border:0;max-height:none">${esc(routes.blcli.map((x) => x.replace('.', ' ')).join('\n'))}</pre></div></div></div>`;
@@ -541,7 +521,6 @@ pages.settings = async () => {
       notifications_enabled: $('#sNotify').checked, connector_url: $('#sConn').value.trim(), update_on_schedule_save: $('#sUpd').checked });
     toast('Settings saved');
   };
-  $('#sCompl').onclick = async () => { await mock('POST', 'compliance-reset'); toast('The next compliance scan finds non-compliant rules again'); };
   $('#sReset').onclick = async () => { if (!confirm('Reset all servers, catalogs, jobs and runs to the seeded state?')) return; await mock('POST', 'reset'); SID = null; toast('Data reset'); go('dashboard'); };
 };
 
