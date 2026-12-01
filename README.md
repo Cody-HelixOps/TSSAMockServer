@@ -233,8 +233,18 @@ The mock does the same:
   hadErrors, hadWarnings, catalogId, startTime, endTime}]`, to the callback URL. That is the form the
   connector's own parser reads; set `notify_format` to `"object"` for the older flat form. Jobs pick
   up a callback URL from `notifications.notification_url` in their create or execute body.
-- It sends `tssa.connector.*` URLs to the `connector_url` setting (default
-  `https://localhost:8443`) instead, so no hosts-file entry is needed.
+- Like a real TSSA server, it posts to the callback's own host, `tssa.connector.bmc.com` or
+  `tssa.connector.helixops.ai` depending on the HAC version, so the hosts file on the mock's machine
+  must map **both** names to the machine running the connector:
+
+  ```
+  <connector machine IP>  tssa.connector.bmc.com tssa.connector.helixops.ai
+  ```
+
+  The HAC Connector page writes this line (with 127.0.0.1 when the connector runs on the same
+  machine). The port comes from the `connector_url` setting, which Set up keeps in step with the
+  connector's `server.port` (443 or 8443). If the name doesn't resolve or answer, the mock falls
+  back to `connector_url` itself. Set `connector_route` to `"direct"` to always use `connector_url`.
 - It retries as the URL's `retry_count` and `retry_pause` ask.
 
 The console's **Callbacks** page shows each post with its payload and HAC's response, and lets you

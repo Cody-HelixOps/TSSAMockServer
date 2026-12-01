@@ -97,8 +97,10 @@ folder, and click **Set up and start connector**. It runs these steps, logging e
    is now Eclipse Adoptium, whose builds are called Temurin. If none is installed, it installs
    `EclipseAdoptium.Temurin.21.JRE` with winget, which accepts the Temurin license. The connector
    is started with that runtime, whatever `java` comes first on PATH.
-2. **Hosts file.** Adds `127.0.0.1 tssa.connector.bmc.com tssa.connector.helixops.ai` (the
-   connector callback host names). Windows asks for administrator approval. Only the line marked
+2. **Hosts file.** Adds `127.0.0.1 tssa.connector.bmc.com tssa.connector.helixops.ai`. The mock
+   sends job results to these connector callback host names, as a real TSSA server does; HAC
+   versions differ in which name they use, so both are always mapped. If the connector runs on
+   another machine, put that machine's IP address in the form's hosts IP field. Windows asks for administrator approval. Only the line marked
    `# mock-tssa connector` is ever changed.
 3. **HAC sign-in.** Credentials stay in the mock's memory and are never written to disk.
 4. **HAC connector.** Finds the tenant's Server Automation connector, or creates it. Sets its TSSA
