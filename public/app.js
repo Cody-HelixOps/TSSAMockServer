@@ -353,7 +353,7 @@ pages.callbacks = async () => {
     <div class="scroll"><table id="cbT"></table></div></div>`;
   const draw = () => {
     $('#cbT').innerHTML = `<tr><th>Time</th><th>Event</th><th>Job</th><th>Run</th><th>progressStatus</th><th>Sent to</th><th>Result</th><th></th></tr>${callbacks.slice().reverse().map((e) => `
-      <tr class="click" onclick="openCb(${e.id})"><td>${fmt(e.time)}</td><td>${esc(e.event)}</td><td>${esc(e.job_name)}</td><td class="mono">${e.run_id}</td><td>${esc(e.payload.progressStatus)}</td>
+      <tr class="click" onclick="openCb(${e.id})"><td>${fmt(e.time)}</td><td>${esc(e.event)}</td><td>${esc(e.job_name)}</td><td class="mono">${e.run_id}</td><td>${esc((p => p?.progressStatus?.name || p?.progressStatus)(Array.isArray(e.payload) ? e.payload[0] : e.payload))}</td>
       <td class="mono">${esc(e.sent_to.split('?')[0])}</td><td>${st(cbState(e)).replace(/>[^<]*</, `>${e.status === null ? 'sending…' : esc(e.status || e.error)}${e.attempts > 1 ? ` (${e.attempts} tries)` : ''}<`)}</td>
       <td><button class="btn" onclick="event.stopPropagation();resendCb(${e.id})">Resend</button></td></tr>`).join('') || '<tr><td colspan="8" class="sub">No callbacks yet. Save a catalog schedule in HAC, or run a catalog update for a catalog HAC has a schedule on.</td></tr>'}`;
   };

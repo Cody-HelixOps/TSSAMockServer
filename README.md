@@ -228,10 +228,11 @@ The mock does the same:
 
 - When HAC saves a schedule that has a callback URL, the mock runs a catalog update straight away
   (setting `update_on_schedule_save`).
-- When a catalog update or a job run starts and finishes, the mock POSTs
-  `{jobId, jobRunId, jobName, jobType, progressStatus: RUNNING|COMPLETE|FAILED, status, catalogId,
-  startTime, endTime}` to the callback URL. Jobs pick up a callback URL from
-  `notifications.notification_url` in their create or execute body.
+- When a catalog update or a job run starts and finishes, the mock POSTs a JSON array,
+  `[{jobId, jobRunId, jobName, jobType, progressStatus: {id, name: RUNNING|COMPLETE|FAILED}, status,
+  hadErrors, hadWarnings, catalogId, startTime, endTime}]`, to the callback URL. That is the form the
+  connector's own parser reads; set `notify_format` to `"object"` for the older flat form. Jobs pick
+  up a callback URL from `notifications.notification_url` in their create or execute body.
 - It sends `tssa.connector.*` URLs to the `connector_url` setting (default
   `https://localhost:8443`) instead, so no hosts-file entry is needed.
 - It retries as the URL's `retry_count` and `retry_pause` ask.

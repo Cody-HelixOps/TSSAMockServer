@@ -68,7 +68,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('GET /blpackages', pkgs.json?.blpackages.length > 0);
 
   const jobs = await req('GET', '/rest/api/v1/nshscript-jobs?name=Disk Usage - Linux', H);
-  const job = jobs.json?.jobs[0];
+  const job0 = jobs.json?.nshscript_job_list?.[0];
+  const job = job0 && { ...job0, id: job0.id?.job_id ?? job0.id };
+  check('nshscript-jobs real format', !!job0?.nshscript && Array.isArray(job0.parameters), job0?.parameters?.map((p) => p.name).join(','));
   check('GET /nshscript-jobs filter', !!job, job?.name);
   const run = await req('PATCH', `/rest/api/v1/nshscript-jobs/${job.id}`, { ...H, body: {} });
   check('PATCH /nshscript-jobs/{id} executes', run.status === 202 && run.json.status === 'RUNNING', `run ${run.json?.job_run_id}`);
@@ -89,15 +91,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // Every call a real HAC made against a real TSSA 26.3 REST server (restapi_default.log).
   const firstRun = async (slug, pick = () => true) => {
-    for (const j of (await req('GET', `/rest/api/v1/${slug}?size=200`, H)).json.jobs) {
-      const r = ((await req('GET', `/rest/api/v1/${slug}/${j.id}/jobruns`, H)).json.job_runs || []).find(pick);
-      if (r) return [j.id, r.id ?? r.job_run_id];
+    const body = (await req('GET', `/rest/api/v1/${slug}?size=200`, H)).json;
+    for (const j of body[Object.keys(body).find((k) => k.endsWith('_job_list'))] || []) {
+      const id = j.id?.job_id ?? j.id;
+      const r = ((await req('GET', `/rest/api/v1/${slug}/${id}/jobruns`, H)).json.job_runs || []).find(pick);
+      if (r) return [id, r.id ?? r.job_run_id];
     }
     return [];
   };
   const [pj, pr] = await firstRun('patching-jobs', (r) => /COMPLETED/.test(r.status));
   const [cj, cr] = await firstRun('compliance-jobs', (r) => /COMPLETED/.test(r.status));
-  const nj = (await req('GET', '/rest/api/v1/nshscript-jobs', H)).json.jobs[0];
+  const nj0 = (await req('GET', '/rest/api/v1/nshscript-jobs', H)).json.nshscript_job_list[0];
+  const nj = { ...nj0, id: nj0.id.job_id };
   const sid0 = servers.json.server_list[0].id;
   const logCalls = [
     ['GET /sessions', '/rest/api/v1/sessions', (j) => !!j.session_id],
@@ -109,7 +114,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     ['GET patching-jobs results/analysis/servers/ (trailing slash)', `/rest/api/v1/patching-jobs/${pj}/jobruns/${pr}/results/analysis/servers/`, (j) => j.servers.length > 0],
     ['GET compliance-jobs results/servers/ (trailing slash)', `/rest/api/v1/compliance-jobs/${cj}/jobruns/${cr}/results/servers/`, (j) => j.servers.length > 0],
     ['GET compliance-jobs results/rules (rule rows)', `/rest/api/v1/compliance-jobs/${cj}/jobruns/${cr}/results/rules`, (j) => j.rules.length > 0 && !!j.rules[0].rule_name],
-    ['GET /nshscript-jobs/{id}', `/rest/api/v1/nshscript-jobs/${nj.id}`, (j) => j.id === nj.id],
+    ['GET /nshscript-jobs/{id}', `/rest/api/v1/nshscript-jobs/${nj.id}`, (j) => j.id?.job_id === nj.id],
   ];
   for (const [name, path, ok] of logCalls) {
     const r = await req('GET', path, H);
