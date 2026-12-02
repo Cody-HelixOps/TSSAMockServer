@@ -85,7 +85,7 @@ function mockApi(req) {
   if (p === 'callbacks' && req.method === 'DELETE') { notify.log.length = 0; return { status: 200, body: { cleared: true } }; }
   let m = p.match(/^callbacks\/(\d+)\/resend$/);
   if (m && req.method === 'POST') {
-    const e = notify.resend(m[1]);
+    const e = notify.resend(m[1], req.query.format || req.body?.format);
     return e ? { status: 200, body: e } : { status: 404, body: { error: 'callback or its job run not found' } };
   }
   // Runs a catalog update now; when it finishes, its notification goes to the HAC schedule's callback URL.

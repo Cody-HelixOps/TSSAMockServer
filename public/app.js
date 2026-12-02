@@ -348,12 +348,13 @@ pages.callbacks = async () => {
   const { connector_url: cu } = await mock('GET', 'callbacks');
   if (go.page !== 'callbacks') return;
   $('#main').innerHTML = `<h1>Callbacks</h1><p class="sub">Notifications the mock sends when a job run starts or finishes, as a real TSSA server posts to the <span class="mono">notification_url</span> HAC gives it.
-    URLs for <span class="mono">tssa.connector.*</span> are sent to <span class="mono">${esc(cu || '(not set)')}</span> instead (Settings), so no hosts-file entry is needed.</p>
+    URLs for <span class="mono">tssa.connector.*</span> go to that host name through the hosts file, on the port of <span class="mono">${esc(cu || '(not set)')}</span> (Settings), or straight to that URL when the name doesn't resolve.
+    Open a callback to resend it in another payload format.</p>
     <div class="panel"><div class="panel-head"><h2>Sent notifications</h2><button class="btn" id="cbClr">Clear</button></div>
     <div class="scroll"><table id="cbT"></table></div></div>`;
   const draw = () => {
-    $('#cbT').innerHTML = `<tr><th>Time</th><th>Event</th><th>Job</th><th>Run</th><th>progressStatus</th><th>Sent to</th><th>Result</th><th></th></tr>${callbacks.slice().reverse().map((e) => `
-      <tr class="click" onclick="openCb(${e.id})"><td>${fmt(e.time)}</td><td>${esc(e.event)}</td><td>${esc(e.job_name)}</td><td class="mono">${e.run_id}</td><td>${esc((p => p?.progressStatus?.name || p?.progressStatus)(Array.isArray(e.payload) ? e.payload[0] : e.payload))}</td>
+    $('#cbT').innerHTML = `<tr><th>Time</th><th>Event</th><th>Job</th><th>Run</th><th>Progress</th><th>Sent to</th><th>Result</th><th></th></tr>${callbacks.slice().reverse().map((e) => `
+      <tr class="click" onclick="openCb(${e.id})"><td>${fmt(e.time)}</td><td>${esc(e.event)}</td><td>${esc(e.job_name)}</td><td class="mono">${e.run_id}</td><td>${esc((p => p?.progress_status || p?.progressStatus?.name || p?.progressStatus)(Array.isArray(e.payload) ? e.payload[0] : e.payload))}</td>
       <td class="mono">${esc(e.sent_to.split('?')[0])}</td><td>${st(cbState(e)).replace(/>[^<]*</, `>${e.status === null ? 'sending…' : esc(e.status || e.error)}${e.attempts > 1 ? ` (${e.attempts} tries)` : ''}<`)}</td>
       <td><button class="btn" onclick="event.stopPropagation();resendCb(${e.id})">Resend</button></td></tr>`).join('') || '<tr><td colspan="8" class="sub">No callbacks yet. Save a catalog schedule in HAC, or run a catalog update for a catalog HAC has a schedule on.</td></tr>'}`;
   };
@@ -366,10 +367,11 @@ window.openCb = (id) => {
   const pretty = (s) => { try { return JSON.stringify(JSON.parse(s), null, 2); } catch { return s; } };
   drawer(`Callback ${e.id}: ${e.event}`, `<div class="kv"><div>Time</div><div>${fmt(e.time)}</div><div>Job run</div><div>${e.run_id} (${esc(e.job_name)})</div>
     <div>HAC URL</div><div class="mono">${esc(e.url)}</div><div>Sent to</div><div class="mono">${esc(e.sent_to)}</div>
-    <div>Attempts</div><div>${e.attempts}</div><div>Status</div><div>${esc(e.status ?? 'sending…')}</div>${e.error ? `<div>Error</div><div>${esc(e.error)}</div>` : ''}</div>
+    <div>Format</div><div>${esc(e.format || 'jobrun')}</div><div>Attempts</div><div>${e.attempts}</div><div>Status</div><div>${esc(e.status ?? 'sending…')}</div>${e.error ? `<div>Error</div><div>${esc(e.error)}</div>` : ''}</div>
+    <p>Resend as: ${['jobrun', 'array', 'object'].map((f) => `<button class="btn" onclick="resendCb(${e.id}, '${f}')">${f}</button>`).join(' ')}</p>
     <h3>Payload</h3><pre class="code">${esc(JSON.stringify(e.payload, null, 2))}</pre><h3>Response</h3><pre class="code">${esc(pretty(e.response) || '(empty)')}</pre>`);
 };
-window.resendCb = async (id) => { const r = await mock('POST', `callbacks/${id}/resend`); toast(r.error || 'Callback re-sent'); };
+window.resendCb = async (id, format) => { const r = await mock('POST', `callbacks/${id}/resend${format ? `?format=${format}` : ''}`); toast(r.error || `Callback re-sent${format ? ` as ${format}` : ''}`); };
 
 async function pollCallbacks() {
   try {

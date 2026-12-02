@@ -228,10 +228,13 @@ The mock does the same:
 
 - When HAC saves a schedule that has a callback URL, the mock runs a catalog update straight away
   (setting `update_on_schedule_save`).
-- When a catalog update or a job run starts and finishes, the mock POSTs a JSON array,
-  `[{jobId, jobRunId, jobName, jobType, progressStatus: {id, name: RUNNING|COMPLETE|FAILED}, status,
-  hadErrors, hadWarnings, catalogId, startTime, endTime}]`, to the callback URL. That is the form the
-  connector's own parser reads; set `notify_format` to `"object"` for the older flat form. Jobs pick
+- When a catalog update or a job run starts and finishes, the mock POSTs the job run as TSSA's REST
+  API describes it (the `TSSAJobRun` model in the connector's `bsa-connector-common` library):
+  `{object_type: {id, name}, job_run: {job_run_id}, job: {job_id, job_version}, start_time, end_time,
+  has_errors, has_warnings, is_cancelled, is_reset, progress_status: RUNNING|COMPLETE|FAILED, is_reboot}`.
+  The connector passes the body to HAC's `/api/v2/policies/notify` unchanged. Earlier formats are
+  kept: set `notify_format` to `"array"` or `"object"`, or open a callback on the Callbacks page and
+  use **Resend as** to try one. Jobs pick
   up a callback URL from `notifications.notification_url` in their create or execute body.
 - Like a real TSSA server, it posts to the callback's own host, `tssa.connector.bmc.com` or
   `tssa.connector.helixops.ai` depending on the HAC version, so the hosts file on the mock's machine
