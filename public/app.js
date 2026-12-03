@@ -77,6 +77,7 @@ pages.dashboard = async () => {
     <div class="grid2">
       <div class="panel"><div class="panel-head"><h2>HAC connector settings</h2></div><div class="panel-body kv">
         <div>Cloudflare tunnel</div><div>${info.tunnel.provider ? `${st(info.tunnel.status === 'connected' ? 'ok' : info.tunnel.status === 'error' ? 'err' : 'warn').replace(/>(ok|warn|err)</, `>${esc(info.tunnel.status)}<`)} <span class="mono">${esc(info.tunnel.url || '')}</span>${info.tunnel.error ? `<div class="muted">${esc(info.tunnel.error)}</div>` : ''}` : '<span class="muted">disabled (MOCK_TUNNEL=off)</span>'}</div>
+        <div>Helix connector</div><div>${info.helix ? `${st(info.helix.status === 'connected' ? 'ok' : info.helix.status === 'error' || info.helix.status === 'login-failed' ? 'err' : 'warn').replace(/>(ok|warn|err)</, `>${esc(info.helix.status)}<`)} <span class="mono">${esc(info.helix.workerId || '')}</span>${info.helix.lastError ? `<div class="muted">${esc(info.helix.lastError)}</div>` : ''}` : '<span class="muted">not running</span>'}</div>
         <div>Host Name</div><div class="mono">${info.tunnel.host ? esc(info.tunnel.host) : `${esc(info.hostnames.dns.filter((d) => d !== 'localhost')[0] || 'localhost')} <span class="muted">(or ${esc(info.hostnames.ip.filter((i) => i !== '127.0.0.1').join(', '))})</span>`}</div>
         <div>Application Port</div><div class="mono">${info.tunnel.host ? 443 : info.https_port}</div>
         <div>Role Name</div><div class="mono">BLAdmins</div>
@@ -185,7 +186,7 @@ pages.jobs = async () => {
       return `<tr><th colspan=6 class="mono">${esc(g)}</th></tr>${list.map((j) => `<tr><td><b>${esc(j.name)}</b><div class="muted">${esc(j.description)}</div></td><td>${esc(j.job_type_label)}</td>
         <td>${j.targets.servers.length ? `${j.targets.servers.length} server(s)` : ''} ${j.targets.groups.map((x) => esc(x.name)).join(', ')}</td>
         <td>${j.last_job_run ? `${st(j.last_job_run.status)}<div class="muted">${fmt(j.last_job_run.start_time)}</div>` : '<span class="muted">never run</span>'}</td>
-        <td>${j.run_count} run(s)</td><td class="row"><button class="btn sm primary" onclick="execJob(${j.id})">Execute</button><button class="btn sm" onclick="openJob(${j.id})">Details</button></td></tr>`).join('')}`;
+        <td>${j.run_count} run(s)</td><td class="row"><button class="btn sm primary" onclick="execJob(${j.job_id})">Execute</button><button class="btn sm" onclick="openJob(${j.job_id})">Details</button></td></tr>`).join('')}`;
     }).join('');
   };
   $('#jq').oninput = draw; draw();
@@ -203,8 +204,8 @@ window.openJob = async (id) => {
     : j.nsh_script ? [['NSH script', `${j.nsh_script.group_path}/${j.nsh_script.name}`], ['Arguments', j.arguments.join(' ')]]
       : j.blpackage ? [['BLPackage', `${j.blpackage.group_path}/${j.blpackage.name}`], ['Phases', (j.phases || []).join(', ')]]
         : j.template ? [['Template', j.template.name]] : j.member_jobs ? [['Member jobs', j.member_jobs.map((m) => m.name).join(' → ')]] : [];
-  drawer(j.name, `<div class="row" style="margin-bottom:12px"><button class="btn primary" onclick="execJob(${j.id})">Execute</button><button class="btn danger" onclick="delJob(${j.id})">Delete</button></div>
-    <div class="kv">${[['Type', j.job_type_label], ['Group', j.group_path], ['Job ID', j.id], ['DBKey', j.db_key], ['Created', `${fmt(j.date_created)} by ${j.created_by}`], ...extra,
+  drawer(j.name, `<div class="row" style="margin-bottom:12px"><button class="btn primary" onclick="execJob(${j.job_id})">Execute</button><button class="btn danger" onclick="delJob(${j.job_id})">Delete</button></div>
+    <div class="kv">${[['Type', j.job_type_label], ['Group', j.group_path], ['Job ID', j.job_id], ['DBKey', j.db_key], ['Created', `${fmt(j.date_created)} by ${j.created_by}`], ...extra,
     ['Target servers', j.targets.servers.map((s) => s.name).join(', ') || '—'], ['Target groups', j.targets.groups.map((g) => g.path).join(', ') || '—'],
     ['Schedules', j.schedules.map((s) => `${s.type} ${s.description} (next ${fmt(s.next_run)})`).join('; ') || '—']].map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>
     <h3>Job runs</h3>${runsTable(runs.job_runs)}`);
@@ -225,7 +226,7 @@ window.newJob = async () => {
     <label class="t-NSH_SCRIPT_JOB">Arguments</label><input class="t-NSH_SCRIPT_JOB" id="nArgs" placeholder="space separated">
     <label class="t-DEPLOY_JOB">BLPackage</label><select class="t-DEPLOY_JOB" id="nPkg">${pkgs.blpackages.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
     <label class="t-COMPLIANCE_JOB">Template</label><select class="t-COMPLIANCE_JOB" id="nTpl">${tpls.templates.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
-    <label class="t-BATCH_JOB">Member jobs</label><div class="chips t-BATCH_JOB">${jobs.jobs.filter((x) => x.job_type !== 'BATCH_JOB').map((x) => `<label><input type="checkbox" name="nMem" value="${x.id}">${esc(x.name)}</label>`).join('')}</div>
+    <label class="t-BATCH_JOB">Member jobs</label><div class="chips t-BATCH_JOB">${jobs.jobs.filter((x) => x.job_type !== 'BATCH_JOB').map((x) => `<label><input type="checkbox" name="nMem" value="${x.job_id}">${esc(x.name)}</label>`).join('')}</div>
     <label>Target groups</label><div class="chips">${groups.groups.map((g) => `<label><input type="checkbox" name="nG" value="${g.id}">${esc(g.name)}</label>`).join('')}</div>
     <label>Target servers</label><div class="chips">${servers.servers.map((s) => `<label><input type="checkbox" name="nS" value="${s.id}">${esc(s.name.split('.')[0])}</label>`).join('')}</div>
     <span></span><div class="row"><button class="btn primary" id="nSave">Create</button><button class="btn" id="nSaveRun">Create and execute</button></div></div>`);
@@ -240,7 +241,7 @@ window.newJob = async () => {
     try {
       const j = await api('POST', '/jobs', body);
       toast(`Created job ${j.name}`);
-      if (run) execJob(j.id); else { $('#drawer').hidden = true; go('jobs'); }
+      if (run) execJob(j.job_id); else { $('#drawer').hidden = true; go('jobs'); }
     } catch (e) { toast(e.message); }
   };
   $('#nSave').onclick = () => save(false); $('#nSaveRun').onclick = () => save(true);
@@ -348,13 +349,12 @@ pages.callbacks = async () => {
   const { connector_url: cu } = await mock('GET', 'callbacks');
   if (go.page !== 'callbacks') return;
   $('#main').innerHTML = `<h1>Callbacks</h1><p class="sub">Notifications the mock sends when a job run starts or finishes, as a real TSSA server posts to the <span class="mono">notification_url</span> HAC gives it.
-    URLs for <span class="mono">tssa.connector.*</span> go to that host name through the hosts file, on the port of <span class="mono">${esc(cu || '(not set)')}</span> (Settings), or straight to that URL when the name doesn't resolve.
-    Open a callback to resend it in another payload format.</p>
+    URLs for <span class="mono">tssa.connector.*</span> are sent to <span class="mono">${esc(cu || '(not set)')}</span> instead (Settings), so no hosts-file entry is needed.</p>
     <div class="panel"><div class="panel-head"><h2>Sent notifications</h2><button class="btn" id="cbClr">Clear</button></div>
     <div class="scroll"><table id="cbT"></table></div></div>`;
   const draw = () => {
-    $('#cbT').innerHTML = `<tr><th>Time</th><th>Event</th><th>Job</th><th>Run</th><th>Progress</th><th>Sent to</th><th>Result</th><th></th></tr>${callbacks.slice().reverse().map((e) => `
-      <tr class="click" onclick="openCb(${e.id})"><td>${fmt(e.time)}</td><td>${esc(e.event)}</td><td>${esc(e.job_name)}</td><td class="mono">${e.run_id}</td><td>${esc((p => p?.progress_status || p?.progressStatus?.name || p?.progressStatus)(Array.isArray(e.payload) ? e.payload[0] : e.payload))}</td>
+    $('#cbT').innerHTML = `<tr><th>Time</th><th>Event</th><th>Job</th><th>Run</th><th>progressStatus</th><th>Sent to</th><th>Result</th><th></th></tr>${callbacks.slice().reverse().map((e) => `
+      <tr class="click" onclick="openCb(${e.id})"><td>${fmt(e.time)}</td><td>${esc(e.event)}</td><td>${esc(e.job_name)}</td><td class="mono">${e.run_id}</td><td>${esc(progressOf(e.payload))}</td>
       <td class="mono">${esc(e.sent_to.split('?')[0])}</td><td>${st(cbState(e)).replace(/>[^<]*</, `>${e.status === null ? 'sending…' : esc(e.status || e.error)}${e.attempts > 1 ? ` (${e.attempts} tries)` : ''}<`)}</td>
       <td><button class="btn" onclick="event.stopPropagation();resendCb(${e.id})">Resend</button></td></tr>`).join('') || '<tr><td colspan="8" class="sub">No callbacks yet. Save a catalog schedule in HAC, or run a catalog update for a catalog HAC has a schedule on.</td></tr>'}`;
   };
@@ -362,16 +362,17 @@ pages.callbacks = async () => {
   draw();
   timer = setInterval(() => { if (location.hash.startsWith('#callbacks')) draw(); }, 1500);
 };
+// Notification payloads are an array of runs; progressStatus is { id, name } or (old form) a string.
+const progressOf = (p) => { const x = Array.isArray(p) ? p[0] : p; const v = x?.progressStatus; return v && typeof v === 'object' ? v.name : v || ''; };
 window.openCb = (id) => {
   const e = callbacks.find((x) => x.id === id);
   const pretty = (s) => { try { return JSON.stringify(JSON.parse(s), null, 2); } catch { return s; } };
   drawer(`Callback ${e.id}: ${e.event}`, `<div class="kv"><div>Time</div><div>${fmt(e.time)}</div><div>Job run</div><div>${e.run_id} (${esc(e.job_name)})</div>
     <div>HAC URL</div><div class="mono">${esc(e.url)}</div><div>Sent to</div><div class="mono">${esc(e.sent_to)}</div>
-    <div>Format</div><div>${esc(e.format || 'jobrun')}</div><div>Attempts</div><div>${e.attempts}</div><div>Status</div><div>${esc(e.status ?? 'sending…')}</div>${e.error ? `<div>Error</div><div>${esc(e.error)}</div>` : ''}</div>
-    <p>Resend as: ${['jobrun', 'array', 'object'].map((f) => `<button class="btn" onclick="resendCb(${e.id}, '${f}')">${f}</button>`).join(' ')}</p>
+    <div>Attempts</div><div>${e.attempts}</div><div>Status</div><div>${esc(e.status ?? 'sending…')}</div>${e.error ? `<div>Error</div><div>${esc(e.error)}</div>` : ''}</div>
     <h3>Payload</h3><pre class="code">${esc(JSON.stringify(e.payload, null, 2))}</pre><h3>Response</h3><pre class="code">${esc(pretty(e.response) || '(empty)')}</pre>`);
 };
-window.resendCb = async (id, format) => { const r = await mock('POST', `callbacks/${id}/resend${format ? `?format=${format}` : ''}`); toast(r.error || `Callback re-sent${format ? ` as ${format}` : ''}`); };
+window.resendCb = async (id) => { const r = await mock('POST', `callbacks/${id}/resend`); toast(r.error || 'Callback re-sent'); };
 
 async function pollCallbacks() {
   try {
@@ -381,123 +382,24 @@ async function pollCallbacks() {
   } catch { /* server restarting */ }
 }
 
-// --- HAC connector --------------------------------------------------------------------------
-// Sets up the on-prem Server Automation connector against the mock. The server only answers these
-// calls from this machine's browser at localhost (they never go through the Cloudflare tunnel).
-const conn = async (method, path, body) => {
-  const r = await fetch(`/mock/connector${path ? `/${path}` : ''}`, { method, headers: { 'x-mock-ui': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-  const data = await r.json();
-  if (!r.ok) throw new Error(data.error || r.statusText);
-  return data;
+// --- HAC Auto-Sync -----------------------------------------------------------------------------
+pages.autosync = async () => {
+  const code = await (await fetch('hac-auto-sync.js')).text();
+  if (go.page !== 'autosync') return;
+  $('#main').innerHTML = `<h1>HAC Auto-Sync</h1><p class="sub">HAC shows a run's results only after someone clicks <b>Sync</b>. This script clicks it for you, every 30 seconds, while your signed-in HAC tab stays open.</p>
+    <div class="panel"><div class="panel-head"><h2>Start it</h2><button class="btn primary" id="asCopy">Copy script</button></div>
+    <div class="panel-body"><ol>
+      <li>Open HAC and sign in.</li>
+      <li>Press F12 and open the <b>Console</b> tab.</li>
+      <li>Paste the script and press Enter. If the browser refuses the paste, type <span class="mono">allow pasting</span> first.</li>
+      <li>Check that an Auto-Sync box appears at the bottom right of HAC, then close the console.</li>
+    </ol><p class="sub">Keep the tab open. It can be in the background. Reloading HAC stops the script, so paste it again afterwards. It stops by itself after 8 hours, and the box has a Stop button.</p></div>
+    <pre class="code" style="border:0;margin:0;max-height:420px">${esc(code)}</pre></div>`;
+  $('#asCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText(code); toast('Script copied'); }
+    catch { toast("Couldn't copy. Select the script below and copy it by hand."); }
+  };
 };
-const okSt = (ok, yes, no) => `<span class="st ${ok ? 'ok' : 'err'}">${esc(ok ? yes : no)}</span>`;
-
-pages.connector = async () => {
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-  if (!local) {
-    $('#main').innerHTML = `<h1>HAC Connector</h1><div class="panel"><div class="panel-body">This page sets up software on the mock's machine, so it only works from that machine's own browser at
-      <a href="http://localhost:9842/#connector">http://localhost:9842/#connector</a>.</div></div>`;
-    return;
-  }
-  $('#main').innerHTML = '<h1>HAC Connector</h1><p class="sub">Checking Java, the hosts file and the connector…</p>';
-  let s;
-  try { s = await conn('GET', 'status'); } catch (e) { $('#main').innerHTML = `<h1>HAC Connector</h1><p class="sub">${esc(e.message)}</p>`; return; }
-  if (go.page !== 'connector') return;
-  const u = s.setup;
-  $('#main').innerHTML = `<h1>HAC Connector</h1>
-    <p class="sub">Installs the Helix Automation Console <b>Server Automation Connector</b> on this machine, points it at this mock through the Cloudflare tunnel, and starts it.
-      Helix credentials stay in memory and are never saved.</p>
-    <div class="cards" id="cCards"></div>
-    <div class="panel"><div class="panel-head"><h2>Set up</h2><div class="row" id="cBtns"></div></div>
-      <div class="panel-body form">
-        <label>Helix URL</label><input id="cUrl" value="${esc(u.helix_url)}" placeholder="https://<tenant>.onbmc.com">
-        <label>Sign in with</label><select id="cAuth"><option value="pw">Helix user name and password</option><option value="key">Helix access key</option></select>
-        <label id="cL1">User name</label><input id="cUser" value="${esc(u.username)}" autocomplete="username">
-        <label id="cL2">Password</label><input id="cPass" type="password" autocomplete="current-password">
-        <label>Install folder</label><input id="cDir" value="${esc(u.install_dir)}">
-        <label>Callback hosts entry</label><div class="row"><input id="cIp" value="${esc(u.hosts_ip)}" style="width:130px"><input id="cNames" value="${esc(u.hosts_names.join(' '))}" style="flex:1;min-width:260px"></div>
-        <label>Other machines</label><label><input type="checkbox" id="cTake"> Take over from another machine (if HAC reports the connector running elsewhere)</label>
-        <label>Catalogs and policies</label><label><input type="checkbox" id="cOnboard" checked> Then add the mock catalogs to HAC, create a patch policy per catalog, run it and sync the results</label>
-        <label></label><label><input type="checkbox" id="cStale"> Replace patch policies whose TSSA job is gone (deletes and recreates them in HAC, e.g. after the mock was reset)</label>
-        <span></span><div class="row"><button class="btn primary" id="cSetup">Set up and start connector</button><span class="muted" id="cSigned"></span></div>
-        <span></span><div class="muted" style="font-size:12px">Set up checks for an AdoptOpenJDK / Eclipse Temurin 17, 21 or 25 runtime and installs <span class="mono">${esc(s.java.winget_id)}</span> with winget if none is found
-          (accepting its GPLv2+CE license), adds the hosts entry (Windows asks for administrator approval), signs in to HAC, sets the connector's TSSA host to the tunnel,
-          downloads the package into the install folder, and starts it. Any other running copy of the connector is stopped first: copies share HAC's worker id.</div>
-      </div></div>
-    <div class="grid2">
-      <div class="panel"><div class="panel-head"><h2 id="cOpT">Activity</h2></div><div class="log" id="cOp" style="border-radius:0"></div></div>
-      <div class="panel"><div class="panel-head"><h2>Connector log</h2><span class="muted mono" id="cLogF"></span></div><div class="log" id="cLog" style="border-radius:0"></div></div>
-    </div>`;
-  const auth = () => $('#cAuth').value;
-  $('#cAuth').onchange = () => {
-    const key = auth() === 'key';
-    $('#cL1').textContent = key ? 'Access key' : 'User name'; $('#cL2').textContent = key ? 'Secret key' : 'Password';
-    $('#cUser').value = key ? '' : u.username; $('#cPass').value = '';
-  };
-  const creds = () => {
-    const a = $('#cUser').value.trim(); const b = $('#cPass').value;
-    if (!a || !b) return {};
-    return auth() === 'key' ? { access_key: a, secret_key: b } : { username: a, password: b };
-  };
-  const act = async (path, body) => {
-    try { await conn('POST', path, body); $('#cPass').value = ''; draw(); } catch (e) { toast(e.message); }
-  };
-  $('#cSetup').onclick = () => {
-    const c = creds();
-    if (!c.username && !c.access_key && !last?.helix.signed_in) return toast('Enter your Helix sign-in first.');
-    act('setup', { helix_url: $('#cUrl').value.trim(), install_dir: $('#cDir').value.trim(), hosts_ip: $('#cIp').value.trim(), hosts_names: $('#cNames').value.trim().split(/\s+/).filter(Boolean), take_over: $('#cTake').checked, onboard: $('#cOnboard').checked, replace_stale: $('#cStale').checked, ...c });
-  };
-  let last = s;
-  const card = (k, v, sub) => `<div class="card"><div class="k">${k}</div><div style="margin:6px 0">${v}</div><div class="muted" style="font-size:12px;overflow-wrap:anywhere">${sub}</div></div>`;
-  const render = (x) => {
-    last = x;
-    const j = x.java.best;
-    const procs = x.connector.processes;
-    const ours = procs.find((p) => p.ours);
-    const others = procs.filter((p) => !p.ours);
-    $('#cCards').innerHTML = [
-      card('Java runtime', okSt(!!j, `${j?.vendor} ${j?.major}`, 'Not installed'), j ? esc(j.path) : `Needs ${esc(x.java.required)}`),
-      card('Hosts file', okSt(x.hosts.ok, 'Entry present', 'Missing'), x.hosts.names.map((n) => `${esc(n.name)} → ${esc(n.ip || 'not set')}`).join('<br>')),
-      card('Tunnel', okSt(x.tunnel.status === 'connected', 'Connected', x.tunnel.status || 'Off'), esc(x.tunnel.host || '')),
-      card('HAC', okSt(x.helix.signed_in, 'Signed in', 'Not signed in'), esc(x.helix.signed_in ? `${x.helix.user || ''} · ${x.helix.url}` : (x.connector.hac ? `Connector ${x.connector.hac.id}` : ''))),
-      card('Connector', okSt(!!ours, `Running (pid ${ours?.pid})`, x.connector.installed ? 'Stopped' : 'Not installed'),
-        `${esc(x.connector.dir)}${x.connector.installed ? `<br>host=${esc(x.connector.host || '?')} ${x.connector.host_matches_tunnel ? '' : '<b style="color:var(--err)">(not the tunnel)</b>'}` : ''}${others.length ? `<br><b style="color:var(--warn)">Also running elsewhere: ${others.map((p) => `pid ${p.pid}${p.dir ? ` (${esc(p.dir)})` : ''}`).join(', ')}</b>` : ''}`),
-    ].join('');
-    const busy = x.op.running;
-    $('#cBtns').innerHTML = [
-      ['java', 'Install Java', !j], ['hosts', 'Add hosts entry', !x.hosts.ok], ['retarget', 'Point at current tunnel', x.connector.installed && !x.connector.host_matches_tunnel],
-      ['start', 'Start', x.connector.installed && !ours], ['restart', 'Restart', !!ours], ['stop', 'Stop', procs.length > 0],
-      ['catalogs', 'Add catalogs to HAC', x.helix.signed_in], ['policies', 'Create and run patch policies', x.helix.signed_in],
-    ].filter(([, , show]) => show).map(([p, label]) => `<button class="btn" data-op="${p}" ${busy ? 'disabled' : ''}>${label}</button>`).join('')
-      + (x.helix.signed_in ? `<button class="btn ghost" data-op="signout">Sign out of HAC</button>` : '');
-    $('#cBtns').querySelectorAll('button').forEach((b) => { b.onclick = () => act(b.dataset.op, b.dataset.op === 'policies' ? { replace_stale: $('#cStale').checked } : undefined); });
-    $('#cSetup').disabled = busy;
-    $('#cSigned').textContent = x.helix.signed_in ? `Signed in as ${x.helix.user || 'Helix user'}; the sign-in fields are optional.` : '';
-    $('#cOpT').innerHTML = x.op.name ? `${esc(x.op.name)} ${x.op.running ? st('RUNNING') : st(x.op.ok ? 'COMPLETED' : 'FAILED')}` : 'Activity';
-    const opEl = $('#cOp');
-    const atEnd = opEl.scrollTop + opEl.clientHeight >= opEl.scrollHeight - 20;
-    opEl.innerHTML = x.op.logs.map((l) => `<div class="${/ERROR/.test(l) ? 'ERROR' : /WARNING/.test(l) ? 'WARNING' : ''}">${esc(l)}</div>`).join('') || '<div class="t">Nothing run yet.</div>';
-    if (atEnd) opEl.scrollTop = opEl.scrollHeight;
-    $('#cLogF').textContent = x.connector.installed ? 'logs\\tssa_connector.log (INFO and above, credentials masked)' : '';
-    $('#cLog').innerHTML = x.connector.log.map((l) => `<div class="${/\sERROR\s/.test(l) ? 'ERROR' : /\sWARN\s/.test(l) ? 'WARNING' : ''}">${esc(l)}</div>`).join('') || '<div class="t">No connector log yet.</div>';
-    $('#cLog').scrollTop = $('#cLog').scrollHeight;
-  };
-  const draw = async () => {
-    if (go.page !== 'connector') return;
-    try { render(await conn('GET', 'status')); } catch { /* server restarting */ }
-  };
-  render(s);
-  timer = setInterval(draw, 2000);
-};
-
-async function pollConnectorBadge() {
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return;
-  try {
-    const x = await conn('GET', 'status');
-    const bad = x.connector.installed && (!x.connector.processes.some((p) => p.ours) || !x.connector.host_matches_tunnel);
-    $('#connBadge').hidden = !bad;
-  } catch { /* server restarting */ }
-}
 
 // --- settings -------------------------------------------------------------------------------
 pages.settings = async () => {
@@ -516,7 +418,7 @@ pages.settings = async () => {
       <label>Send job callbacks</label><label><input type="checkbox" id="sNotify" ${s.notifications_enabled !== false ? 'checked' : ''}> POST to HAC's notification_url when runs start and finish</label>
       <label>Connector URL</label><input id="sConn" value="${esc(s.connector_url || '')}" placeholder="https://localhost:8443">
       <label>Update catalog on schedule save</label><label><input type="checkbox" id="sUpd" ${s.update_on_schedule_save ? 'checked' : ''}> run a catalog update when HAC saves a schedule</label>
-      <span></span><div class="row"><button class="btn primary" id="sSave">Save</button><button class="btn danger" id="sReset">Reset all data</button></div>
+      <span></span><div class="row"><button class="btn primary" id="sSave">Save</button><button class="btn" id="sCompl">Undo compliance remediation</button><button class="btn" id="sPatch">Undo patch remediation</button><button class="btn danger" id="sReset">Reset all data</button></div>
     </div></div>
     <div class="grid2"><div class="panel"><div class="panel-head"><h2>REST endpoints (${routes.rest.length})</h2></div><div class="scroll" style="max-height:360px"><pre class="code" style="border:0;max-height:none">${esc(routes.rest.join('\n'))}</pre></div></div>
     <div class="panel"><div class="panel-head"><h2>BLCLI commands (${routes.blcli.length})</h2></div><div class="scroll" style="max-height:360px"><pre class="code" style="border:0;max-height:none">${esc(routes.blcli.map((x) => x.replace('.', ' ')).join('\n'))}</pre></div></div></div>`;
@@ -526,6 +428,8 @@ pages.settings = async () => {
       notifications_enabled: $('#sNotify').checked, connector_url: $('#sConn').value.trim(), update_on_schedule_save: $('#sUpd').checked });
     toast('Settings saved');
   };
+  $('#sCompl').onclick = async () => { await mock('POST', 'compliance-reset'); toast('The next compliance scan finds non-compliant rules again'); };
+  $('#sPatch').onclick = async () => { const r = await mock('POST', 'patches-reset'); toast(r.restored?.length ? `Patches missing again on ${r.restored.length} server(s); the next scan finds them` : 'No remediated patches to undo'); };
   $('#sReset').onclick = async () => { if (!confirm('Reset all servers, catalogs, jobs and runs to the seeded state?')) return; await mock('POST', 'reset'); SID = null; toast('Data reset'); go('dashboard'); };
 };
 
@@ -533,7 +437,6 @@ pages.settings = async () => {
 setInterval(() => { $('#clock').textContent = new Date().toLocaleTimeString(); }, 1000);
 setInterval(pollInspector, 2000);
 setInterval(pollCallbacks, 3000);
-setInterval(pollConnectorBadge, 15000);
 (async () => {
   await session();
   const info = await mock('GET', 'info');

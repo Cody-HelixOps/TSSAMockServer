@@ -38,7 +38,7 @@ pre code { background: none; padding: 0; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
 .card h3 { margin-top: 0; }
-.card ol, .card ul { margin: 0; padding-left: 20px; }
+.card ol { margin: 0; padding-left: 20px; }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); font-size: .95rem; }
 th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -53,18 +53,17 @@ footer { margin-top: 40px; padding: 24px 0 48px; border-top: 1px solid var(--lin
 <header>
   <div class="wrap">
     <h1>Mock TSSA</h1>
-    <p class="lead">A stand-in TrueSight Server Automation 26.3 server you run on your own computer, so you can demo and test BMC Helix Automation Console without a real TSSA install.</p>
+    <p class="lead">A stand-in TrueSight Server Automation server you run on your own computer, so you can demo and test BMC Helix Automation Console without a real TSSA install.</p>
     <div class="btns">
       <a class="btn primary" href="https://github.com/Cody-HelixOps/TSSAMockServer/archive/refs/heads/main.zip">Download ZIP</a>
       <a class="btn" href="https://github.com/Cody-HelixOps/TSSAMockServer">View on GitHub</a>
-      <a class="btn" href="https://github.com/Cody-HelixOps/TSSAMockServer/blob/main/INSTALL.md">Install guide</a>
     </div>
-    <p class="note">Unofficial community test tool. Not made, endorsed or supported by BMC. It contains fake servers and doesn't manage anything real.</p>
+    <p class="note">Unofficial community test tool. Not made, endorsed or supported by BMC. It contains fake servers and fake data, and doesn't manage anything real.</p>
   </div>
 </header>
 <div class="wrap">
   <nav>
-    <a href="#start">Quick start</a><a href="#hac">Connect HAC</a><a href="#inside">What's inside</a><a href="#cves">Real CVEs</a><a href="#options">Options</a><a href="#trouble">Troubleshooting</a>
+    <a href="#start">Quick start</a><a href="#hac">Connect HAC</a><a href="#tour">What you can do</a><a href="#status">What works</a><a href="#autosync">Auto-Sync</a><a href="#options">Options</a><a href="#trouble">Troubleshooting</a>
   </nav>
 
   <section id="start">
@@ -88,37 +87,27 @@ footer { margin-top: 40px; padding: 24px 0 48px; border-top: 1px solid var(--lin
         </ol>
       </div>
     </div>
-    <p>The first run downloads <code>cloudflared</code> from Cloudflare, starts the mock and opens the console at <code>http://localhost:9842</code>. The window then shows the host name to give HAC. Press <b>Ctrl+C</b> in that window to stop the mock. Default sign-in: <code>BLAdmin</code>, role <code>BLAdmins</code>, password <code>password</code>.</p>
+    <p>The first run downloads <code>cloudflared</code> from Cloudflare, starts the mock and opens the console at <code>http://localhost:9842</code>. The window then shows the host name to give HAC. Press <b>Ctrl+C</b> in that window to stop.</p>
     <p>To run it locally with no tunnel and no download:</p>
     <pre><code>node start.js --no-tunnel</code></pre>
   </section>
 
   <section id="hac">
     <h2>Connect Helix Automation Console</h2>
-    <p>Use a sandbox or demo tenant: the mock's 24 fake servers are added to whatever assets HAC already has. Write down your connector's current settings first so you can switch back.</p>
-    <div class="cols">
-      <div class="card">
-        <h3>One click (Windows)</h3>
-        <ol>
-          <li>Open <code>http://localhost:9842/#connector</code> on the mock's own computer.</li>
-          <li>Enter your Helix URL and sign-in (user name and password, or an access key).</li>
-          <li>Click <b>Set up and start connector</b>.</li>
-        </ol>
-        <p class="note">It finds or installs an Eclipse Temurin 17, 21 or 25 runtime, adds the connector's callback hosts-file entry (Windows asks for approval), points the tenant's Server Automation connector at the tunnel, then downloads and starts it. It then adds the mock's patch catalogs to HAC, creates a patch policy per catalog, runs it and syncs the results. Your Helix credentials stay in memory, and the page refuses requests that don't come from this computer.</p>
-      </div>
-      <div class="card">
-        <h3>By hand</h3>
-        <ol>
-          <li>Start the mock and note the <b>Host Name</b> in its window.</li>
-          <li>In HAC, add or edit the <b>Server Automation Connector</b> under <b>Configuration &gt; Connectors</b> with the values below, and click <b>Update</b>.</li>
-          <li>Download its package, unzip it on a computer with Java 17 or later, and run <code>run.bat</code> or <code>run.sh</code>.</li>
-        </ol>
-      </div>
-    </div>
-    <h3>Connector values</h3>
+    <p>Configure the connector in HAC first, then download and run it. Use a sandbox or demo tenant: the mock's 24 fake servers are added to whatever assets HAC already has.</p>
+    <ol>
+      <li>Start the mock and note the <b>Host Name</b> in its window.</li>
+      <li>In HAC, go to <b>Configuration &gt; Connectors</b> and click <b>Add a Connector</b>.</li>
+      <li>Choose the <b>Server Automation Connector</b> type and click <b>Create</b>.</li>
+      <li>Fill in the values below and save.</li>
+      <li>Download the connector package HAC gives you and unzip it on a computer with Java.</li>
+      <li>Run <code>run.bat</code> on Windows, or <code>run.sh</code> on macOS or Linux.</li>
+      <li>Check that the connector shows <b>Running</b> under Configuration &gt; Connectors.</li>
+      <li>Open <b>API Inspector</b> in the mock console to watch every call arrive.</li>
+    </ol>
     <div class="scroll"><table>
       <tr><th>HAC field</th><th>Value</th></tr>
-      <tr><td>Truesight Server Automation Host Name</td><td>The Host Name from the mock's window. No <code>https://</code>, and no spaces.</td></tr>
+      <tr><td>Truesight Server Automation Host Name</td><td>The Host Name from the mock's window</td></tr>
       <tr><td>Truesight Server Automation Application Port</td><td><code>443</code> (<code>9843</code> if you're not using the tunnel)</td></tr>
       <tr><td>Truesight Server Automation Role Name</td><td><code>BLAdmins</code></td></tr>
       <tr><td>Truesight Server Automation Version</td><td><code>26.3.00.130</code></td></tr>
@@ -127,57 +116,43 @@ footer { margin-top: 40px; padding: 24px 0 48px; border-top: 1px solid var(--lin
       <tr><td>Authentication Method</td><td>Secure Remote Password</td></tr>
       <tr><td>Collection Mode</td><td><code>10</code> minutes</td></tr>
     </table></div>
-    <p>Then add the mock's catalogs under <b>Configuration &gt; Catalogs &gt; Add Catalog</b>. You can skip the schedule. The <a href="https://github.com/Cody-HelixOps/TSSAMockServer/blob/main/INSTALL.md">install guide</a> walks through every step.</p>
-    <p>The tunnel's address is public while the mock runs, and the mock has default credentials. Use it for test data only, and stop it when you've finished. A quick tunnel gets a new host name each time it restarts; the HAC Connector page's <b>Point at current tunnel</b> button updates HAC and the connector for you.</p>
+    <p>Already have a connector? Open its <b>Action</b> menu, choose <b>Edit</b>, enter these values and click <b>Update</b>. Write down the old values first so you can switch back.</p>
+    <p>The tunnel's address is public while the mock runs, and the mock has default credentials. Use it for test data only, and stop it when you've finished. The tunnel host can change after a restart. If it does, change <b>Host Name</b> with <b>Action &gt; Edit</b>, restart the connector and click <b>Update</b>.</p>
   </section>
 
-  <section id="inside">
-    <h2>What's inside</h2>
-    <div class="cols">
-      <div class="card">
-        <h3>Servers and content</h3>
-        <ul>
-          <li>24 servers: Windows Server 2016–2025, RHEL 8 and 9, Oracle Linux 8, Ubuntu 22.04, SLES 15</li>
-          <li>Static and smart server groups</li>
-          <li>NSH scripts, BLPackages, software packages and compliance templates</li>
-          <li>28 jobs with two weeks of run history</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3>Patch catalogs</h3>
-        <ul>
-          <li>Windows, RHEL 9, RHEL 8, Oracle Linux 8, Ubuntu 22.04 and SUSE 15 SP5</li>
-          <li>Real vendor advisories with real CVE ids (see below)</li>
-          <li>REST responses copied field for field from a real TSSA 26.3 server</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3>Job engine</h3>
-        <ul>
-          <li>Runs with per-target timelines and logs that stream while they run</li>
-          <li>Patch analysis and remediation that change each server's missing patches</li>
-          <li>Failures you can tune, with rollbacks</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h3>Mock console</h3>
-        <ul>
-          <li><b>API Inspector</b>: every call the connector makes, with requests the mock doesn't implement flagged</li>
-          <li><b>Callbacks</b>: notifications sent back to HAC</li>
-          <li><b>HAC Connector</b>: the one-click connector setup</li>
-          <li><b>Settings</b>: run speed, failure rate, users, reset</li>
-        </ul>
-      </div>
-    </div>
+  <section id="tour">
+    <h2>What you can do</h2>
+    <h3>Patch policies</h3>
+    <p>Under <b>Manage &gt; Patch Policies</b>, use <b>Execute Now</b>, wait for the run, then click <b>Sync</b>. HAC shows the scan run, asset status, logs and the dashboard's Patch tab. Create a remediation operation to install patches.</p>
+    <h3>Compliance</h3>
+    <p>Under <b>Manage &gt; Compliance Scan Policies</b>, create a policy from a template such as <code>CIS - Windows Server 2022</code>, then Execute Now and Sync. You get asset rule counts, each asset's rules, logs and the dashboard's Compliance tab.</p>
+    <p>To fix findings, select the policy on the Compliance tab and click <b>Remediate</b>. After that operation runs, a new scan shows those servers as compliant. <b>Undo compliance remediation</b> under Settings in the mock console resets this for the next demo.</p>
+    <h3>Ad hoc jobs</h3>
+    <p>Under <b>Operations &gt; Create Operation &gt; Adhoc Job Selections</b>, pick from 15 NSH script jobs, 7 deploy jobs and 5 batch jobs. HAC schedules Execute Now about 90 seconds ahead.</p>
+    <h3>The mock console</h3>
+    <p>Browse servers, depot content, catalogs, jobs and live job logs. Under Settings you can change run speed and the failure rate, or reset all data.</p>
   </section>
 
-  <section id="cves">
-    <h2>Real CVEs for vulnerability automapping</h2>
-    <p>HAC maps scanner vulnerabilities to patches by CVE, so the catalogs carry real advisories: Microsoft KBs, RHSA, ELSA, USN and SUSE-SU, each with its real CVE ids. <code>tools/fetch-real-content.js</code> builds them from the vendors' public security feeds.</p>
-    <p>Give it your tenant's CVEs in <code>data/hac-vulnerabilities.json</code> and it also adds the vendor fix for each one. For example, CVE-2023-4911 (glibc "Looney Tunables") gets RHSA-2023:5455, and the WannaCry CVEs get KB4013429. Restart the mock with <code>--reset</code> to rebuild the catalogs.</p>
-    <pre><code>node tools/fetch-real-content.js
-node server.js --reset</code></pre>
-    <p class="note">Network findings and appliances (ICMP, TLS settings, ESXi, FortiOS and similar) have no OS patch, so they stay unmapped. Without these files the mock uses made-up content.</p>
+  <section id="status">
+    <h2>What works</h2>
+    <div class="scroll"><table>
+      <tr><th>Area</th><th>Status</th><th>Notes</th></tr>
+      <tr><td>Patch scan, results, logs, dashboard</td><td class="ok">Works</td><td>Needs Sync after each run. HAC gets at most 250 patch rows per run.</td></tr>
+      <tr><td>Patch remediation operations</td><td class="ok">Works</td><td>Really removes the patches from the mock's data.</td></tr>
+      <tr><td>Compliance scans and dashboard</td><td class="ok">Works</td><td>An asset's rule list shows sample rules, so it won't match the full counts.</td></tr>
+      <tr><td>Compliance remediation</td><td class="ok">Works</td><td>Tested through HAC's Remediate flow.</td></tr>
+      <tr><td>Ad hoc NSH and batch operations</td><td class="ok">Works</td><td>Batch results appear under each member job.</td></tr>
+      <tr><td>Ad hoc deploy operations</td><td class="part">Partly</td><td>They create and run, but Sync fails, so HAC stays at Awaiting Execution.</td></tr>
+      <tr><td>Per-host patch counts</td><td class="no">Shows 0</td><td>The asset table's Missing and Installed columns stay 0. Open an asset to see its patches.</td></tr>
+      <tr><td>Daily, weekly and monthly schedules</td><td class="no">Not run</td><td>They save and display, but only one-time schedules and Execute Now run.</td></tr>
+      <tr><td>Automatic results without Sync</td><td class="no">Not yet</td><td>HAC rejects the run-finished callback. Auto-Sync below is the workaround.</td></tr>
+    </table></div>
+    <p class="note">Tested on Windows against one HAC 26.3 tenant. The macOS launcher hasn't been run on a Mac yet.</p>
+  </section>
+
+  <section id="autosync">
+    <h2>Auto-Sync</h2>
+    <p>HAC doesn't show a run's results until someone clicks Sync. The <b>HAC Auto-Sync</b> page in the mock console gives you a script to paste into the browser console of a signed-in HAC tab. It calls Sync every 30 seconds while that tab stays open, and stops after 8 hours. If your HAC session expires, reload HAC and paste it again.</p>
   </section>
 
   <section id="options">
@@ -188,23 +163,19 @@ node server.js --reset</code></pre>
       <tr><td><code>MOCK_HTTPS_PORT</code></td><td><code>9843</code></td><td>TSSA API port</td></tr>
       <tr><td><code>MOCK_TUNNEL</code></td><td><code>cloudflare</code></td><td><code>off</code> disables the tunnel</td></tr>
       <tr><td><code>MOCK_TUNNEL_TOKEN</code></td><td>none</td><td>Use a named Cloudflare tunnel, which keeps a fixed host</td></tr>
-      <tr><td><code>MOCK_HOSTNAMES</code></td><td>none</td><td>Extra names for the mock's TLS certificate</td></tr>
+      <tr><td><code>MOCK_CONNECTOR_ZIP</code></td><td>newest in Downloads</td><td>Connector zip for the built-in Helix worker</td></tr>
     </table></div>
-    <p>The <a href="https://github.com/Cody-HelixOps/TSSAMockServer#readme">README</a> has every setting and the API shapes HAC expects.</p>
+    <p>The <a href="https://github.com/Cody-HelixOps/TSSAMockServer#readme">README</a> has every setting and the full list of API shapes HAC expects.</p>
   </section>
 
   <section id="trouble">
     <h2>Troubleshooting</h2>
     <h3>"Node.js is required"</h3>
     <p>Install the LTS version from <a href="https://nodejs.org">nodejs.org</a>, then start again.</p>
-    <h3>HAC shows "Request failed", or the Patch and Compliance tabs disappear</h3>
-    <p>HAC can't reach the mock. Usually a VPN is blocking the tunnel; the connector log then shows Cloudflare error 1033 or 530. Disconnect the VPN, or start a new tunnel with <code>start-mock.ps1 -NewTunnel</code> and click <b>Point at current tunnel</b> on the HAC Connector page.</p>
-    <h3>"Login to TSSA Connector failed"</h3>
-    <p>Check the Host Name in HAC for a space at the start or end, then click <b>Update</b>.</p>
-    <h3>"Catalog update is not successful in TrueSight Server Automation"</h3>
-    <p>The catalog's last update failed. Run a new update from the mock console, then add the catalog again.</p>
-    <h3>A catalog is stuck at In Progress</h3>
-    <p>Delete it in HAC and add it again. Sync only re-reads HAC's own copy, so it can't fix a failed import.</p>
+    <h3>HAC can't reach the mock</h3>
+    <p>VPNs can block the tunnel. Run <code>node server.js --stop-tunnel</code>, start the mock again, and enter the new host in HAC.</p>
+    <h3>A run finished but HAC shows nothing</h3>
+    <p>Click <b>Sync</b>, or use Auto-Sync. If a compliance Sync fails, HAC keeps that run's partial data, so start a new run.</p>
     <h3>Start over</h3>
     <p>Use <b>Settings &gt; Reset all data</b> in the mock console.</p>
   </section>

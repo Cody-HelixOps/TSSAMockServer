@@ -67,20 +67,49 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const pkgs = await req('GET', '/rest/api/v1/blpackages', H);
   check('GET /blpackages', pkgs.json?.blpackages.length > 0);
 
+  const jg = await req('GET', '/rest/api/v1/groups/job?page=0&size=5000', H);
+  const jobGroups = jg.json?.groups || [];
+  const root = jobGroups.find((g) => g.path === '/');
+  check('GET /groups/job parent is set on every group (policy create calls getParent().getPath())',
+    jg.status === 200 && !!root && jobGroups.every((g) => typeof g.parent?.path === 'string' && g.parent_group?.path === g.parent.path));
+  const made = await req('POST', '/rest/api/v1/groups/job', { ...H, body: { name: '1234567890_Administrator', parent_group_id: root?.id, description: 'Default policy job group' } });
+  check('POST /groups/job creates /<id>_Administrator under /',
+    made.status === 200 && made.json?.group?.path === '/1234567890_Administrator' && made.json?.group?.id > 0,
+    made.json?.group?.path || made.text?.slice(0, 180));
+  const depotRoot = (await req('GET', '/rest/api/v1/groups/depot?page=0&size=5000', H)).json?.groups?.some((g) => g.path === '/');
+  check('GET /groups/depot lists a root', depotRoot === true);
+
   const jobs = await req('GET', '/rest/api/v1/nshscript-jobs?name=Disk Usage - Linux', H);
-  const job0 = jobs.json?.nshscript_job_list?.[0];
-  const job = job0 && { ...job0, id: job0.id?.job_id ?? job0.id };
-  check('nshscript-jobs real format', !!job0?.nshscript && Array.isArray(job0.parameters), job0?.parameters?.map((p) => p.name).join(','));
+  const job = jobs.json?.jobs[0];
   check('GET /nshscript-jobs filter', !!job, job?.name);
-  const run = await req('PATCH', `/rest/api/v1/nshscript-jobs/${job.id}`, { ...H, body: {} });
-  check('PATCH /nshscript-jobs/{id} executes', run.status === 202 && run.json.status === 'RUNNING', `run ${run.json?.job_run_id}`);
+  check('job id is a JobResponse.Id object', job?.id?.job_id === job?.job_id && job?.id?.job_version === 1 && !('id' in job.id));
+  check('job type is a JobTypeDetail object', job?.type?.id === 200 && job?.type?.name === 'NSH Script Job' && job?.job_type === 'NSH_SCRIPT_JOB');
+  const run = await req('PATCH', `/rest/api/v1/nshscript-jobs/${job.job_id}`, { ...H, body: {} });
+  check('PATCH /nshscript-jobs/{id} executes', run.status === 202 && run.json.status === 'RUNNING' && run.json.message === '' && run.json.schedule_id > 0 && run.json.job_run?.status === 'RUNNING' && run.json.id?.job_id === job.job_id, `run ${run.json?.job_run_id}`);
+  const runList = await req('GET', `/rest/api/v1/nshscript-jobs/${job.job_id}/jobruns`, H);
+  const listed = runList.json?.job_runs?.[0];
+  check('GET jobruns has the real job run fields (policy Sync reads them)',
+    listed?.job_run?.job_run_id === run.json.job_run_id && listed?.job?.job_id === job.job_id && listed?.job?.job_version === 1
+      && listed?.schedule_id === run.json.schedule_id && listed?.role_executed?.id > 0 && listed?.user_executed?.id > 0 && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}$/.test(listed?.start_time) && typeof listed?.object_type?.id === 'number' && typeof listed?.progress_status === 'string' && typeof listed?.has_errors === 'boolean' && typeof listed?.is_cancelled === 'boolean');
   await sleep(1500);
-  const ev = await req('GET', `/rest/api/v1/nshscript-jobs/${job.id}/jobruns/${run.json.job_run_id}/events`, H);
+  const ev = await req('GET', `/rest/api/v1/nshscript-jobs/${job.job_id}/jobruns/${run.json.job_run_id}/events`, H);
   check('GET jobruns/{rid}/events streams log', ev.json?.events.length > 0, `${ev.json?.events.length} events so far`);
 
-  const create = await req('POST', '/rest/api/v1/patching-jobs', { ...H, body: { name: `Smoke Patch Job ${Date.now()}`, catalog_id: cid, targets: { server_names: [winSrv.json.server_list[0].name] } } });
-  check('POST /patching-jobs creates job', create.status === 201, create.json?.name);
-  const del = await req('DELETE', `/rest/api/v1/patching-jobs/${create.json.id?.job_id ?? create.json.id}`, H);
+  const schedPut = await req('PUT', `/rest/api/v1/nshscript-jobs/${job.job_id}`, { ...H, body: { schedules: [{ once: { datetime: '2020-01-01 00:00:00' }, timezone: 'UTC' }] } });
+  const schedId = schedPut.json?.schedules?.[0]?.id;
+  check('PUT job stores a schedule with an id', schedId > 0 && !('fired' in schedPut.json.schedules[0]));
+  await sleep(2500);
+  const scheduledRun = (await req('GET', `/rest/api/v1/nshscript-jobs/${job.job_id}/jobruns`, H)).json?.job_runs?.[0];
+  check('due one-time schedule runs the job', scheduledRun?.schedule_id === schedId, `run ${scheduledRun?.job_run_id}`);
+  const execNow = await req('POST', '/rest/api/v1/nshscript-jobs', { ...H, body: { name: `Smoke Execute Now ${Date.now()}`, nsh_script: scripts.json.nsh_scripts[0].id, execute_now: true, targets: { server_names: ['win-web-01.mock.lab'] } } });
+  check('POST job with execute_now returns execute_now_schedule_id', execNow.status === 201 && execNow.json?.execute_now_schedule_id > 0);
+  await req('DELETE', `/rest/api/v1/nshscript-jobs/${execNow.json?.job_id}`, H);
+  const members = await req('GET', '/rest/api/v1/groups/server/' + (await req('GET', '/rest/api/v1/groups/server?page=0&size=1', H)).json.groups[0].id + '/members', H);
+  check('GET /groups/server/{id}/members', members.status === 200 && Array.isArray(members.json?.servers));
+
+  const create = await req('POST', '/rest/api/v1/patching-jobs', { ...H, body: { name: `Smoke Patch Job ${Date.now()}`, catalog_id: cid, targets: { server_names: ['win-web-01.mock.lab'] } } });
+  check('POST /patching-jobs creates job', create.status === 201 && create.json?.id?.job_id === create.json?.job_id, create.json?.name);
+  const del = await req('DELETE', `/rest/api/v1/patching-jobs/${create.json.job_id}`, H);
   check('DELETE /patching-jobs/{id}', del.status === 200);
 
   // Abort on the last catalog (SUSE) so the catalogs HAC imports keep a passed latest update.
@@ -91,30 +120,31 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // Every call a real HAC made against a real TSSA 26.3 REST server (restapi_default.log).
   const firstRun = async (slug, pick = () => true) => {
-    const body = (await req('GET', `/rest/api/v1/${slug}?size=200`, H)).json;
-    for (const j of body[Object.keys(body).find((k) => k.endsWith('_job_list'))] || []) {
-      const id = j.id?.job_id ?? j.id;
-      const r = ((await req('GET', `/rest/api/v1/${slug}/${id}/jobruns`, H)).json.job_runs || []).find(pick);
-      if (r) return [id, r.id ?? r.job_run_id];
+    for (const j of (await req('GET', `/rest/api/v1/${slug}?size=200`, H)).json.jobs) {
+      const r = ((await req('GET', `/rest/api/v1/${slug}/${j.job_id}/jobruns`, H)).json.job_runs || []).find(pick);
+      if (r) return [j.job_id, r.id ?? r.job_run_id];
     }
     return [];
   };
   const [pj, pr] = await firstRun('patching-jobs', (r) => /COMPLETED/.test(r.status));
   const [cj, cr] = await firstRun('compliance-jobs', (r) => /COMPLETED/.test(r.status));
-  const nj0 = (await req('GET', '/rest/api/v1/nshscript-jobs', H)).json.nshscript_job_list[0];
-  const nj = { ...nj0, id: nj0.id.job_id };
+  const nj = (await req('GET', '/rest/api/v1/nshscript-jobs', H)).json.jobs[0];
   const sid0 = servers.json.server_list[0].id;
   const logCalls = [
     ['GET /sessions', '/rest/api/v1/sessions', (j) => !!j.session_id],
     ['GET /servers/{id}', `/rest/api/v1/servers/${sid0}`, (j) => j.server.id === sid0 && !!j.properties],
     ['GET /catalogs?page=0&size=1000', '/rest/api/v1/catalogs?page=0&size=1000', (j) => j.catalogs.length > 0],
     ['GET /catalogs/{id}/containers', `/rest/api/v1/catalogs/${cid}/containers`, (j) => j.patch_containers.length > 0 && !!j.patch_containers[0].bulletin],
-    ['GET patching-jobs results', `/rest/api/v1/patching-jobs/${pj}/jobruns/${pr}/results`, (j) => j.results.length > 0],
-    ['GET patching-jobs results/analysis (patch rows)', `/rest/api/v1/patching-jobs/${pj}/jobruns/${pr}/results/analysis`, (j) => Array.isArray(j.analysis_results) && j.total_records >= 0],
-    ['GET patching-jobs results/analysis/servers/ (trailing slash)', `/rest/api/v1/patching-jobs/${pj}/jobruns/${pr}/results/analysis/servers/`, (j) => j.servers.length > 0],
-    ['GET compliance-jobs results/servers/ (trailing slash)', `/rest/api/v1/compliance-jobs/${cj}/jobruns/${cr}/results/servers/`, (j) => j.servers.length > 0],
-    ['GET compliance-jobs results/rules (rule rows)', `/rest/api/v1/compliance-jobs/${cj}/jobruns/${cr}/results/rules`, (j) => j.rules.length > 0 && !!j.rules[0].rule_name],
-    ['GET /nshscript-jobs/{id}', `/rest/api/v1/nshscript-jobs/${nj.id}`, (j) => j.id?.job_id === nj.id],
+    ['GET patching-jobs results (BMC summary)', `/rest/api/v1/patching-jobs/${pj}/jobruns/${pr}/results`, (j) => j.results === undefined && j.id === pr && j.analysis?.servers?.length > 0 && typeof j.analysis?.patches?.missing === 'number' && typeof j.analysis?.scanned_machines === 'number'],
+    ['GET patching-jobs results/analysis (patch_list rows)', `/rest/api/v1/patching-jobs/${pj}/jobruns/${pr}/results/analysis`, (j) => Array.isArray(j.patch_list) && j.patch_list.length <= 250 && j.total_records >= j.patch_list.length && j.patch_list.every((p) => p.patch_status === 'MISSING' && p.server?.id > 0 && ['Critical', 'High', 'Medium', 'Low', 'Info'].includes(p.severity))],
+    ['GET patching-jobs results/analysis/servers/ (trailing slash, list rows)', `/rest/api/v1/patching-jobs/${pj}/jobruns/${pr}/results/analysis/servers/`, (j) => j.servers.length > 0 && j.list.length === j.servers.length && typeof j.list[0].has_errors === 'boolean' && j.list[0].server?.id > 0 && j.list[0].job_run_id !== pr && !!j.list[0].start_time],
+    ['GET patching-jobs results/remediation (list rows)', `/rest/api/v1/patching-jobs/${pj}/jobruns/${pr}/results/remediation`, (j) => Array.isArray(j.list) && j.total_records === j.list.length],
+    ['GET patching-jobs results/remediation/servers/ (list rows)', `/rest/api/v1/patching-jobs/${pj}/jobruns/${pr}/results/remediation/servers/`, (j) => Array.isArray(j.list)],
+    ['GET patching-jobs events (job_run_events)', `/rest/api/v1/patching-jobs/${pj}/jobruns/${pr}/events`, (j) => j.job_run_events.length > 0 && !!j.job_run_events[0].message],
+    ['GET compliance-jobs results/servers/ (trailing slash)', `/rest/api/v1/compliance-jobs/${cj}/jobruns/${cr}/results/servers/`, (j) => j.servers.length > 0 && j.list.length > 0 && j.list[0].compliant_rules !== undefined && !!j.list[0].name],
+    ['GET compliance-jobs results/rules (rule rows)', `/rest/api/v1/compliance-jobs/${cj}/jobruns/${cr}/results/rules`, (j) => j.rules.length > 0 && !!j.rules[0].rule_name && j.list.length > 0 && !!j.list[0].server_id && !!j.list[0].rule_name],
+    ['GET compliance-jobs results/rules page 2 is empty (HAC pages until it is)', `/rest/api/v1/compliance-jobs/${cj}/jobruns/${cr}/results/rules?page=1&size=5000`, (j) => j.list.length === 0],
+    ['GET /nshscript-jobs/{id}', `/rest/api/v1/nshscript-jobs/${nj.job_id}`, (j) => j.job_id === nj.job_id && j.id.job_id === nj.job_id],
   ];
   for (const [name, path, ok] of logCalls) {
     const r = await req('GET', path, H);
@@ -123,12 +153,41 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check(name, pass, r.status === 200 ? '' : `HTTP ${r.status}`);
   }
 
+  const tpl = (await req('GET', '/rest/api/v1/templates', H)).json.templates[0];
+  const hacJob = await req('POST', '/rest/api/v1/compliance-jobs', { ...H, body: { name: `Smoke compliance ${Date.now()}`, templates: [{ id: tpl.id }] } });
+  check('POST /compliance-jobs takes templates: [{ id }] (HAC)', hacJob.status === 201 && hacJob.json?.templates?.[0]?.id === tpl.id);
+  await req('DELETE', `/rest/api/v1/compliance-jobs/${hacJob.json?.job_id}`, H);
+
+  const nshList = await req('GET', '/rest/api/v1/nshscript-jobs?size=50', H);
+  const deployList = await req('GET', '/rest/api/v1/deploy-jobs?sub_type=Basic&size=50', H);
+  const batchList = await req('GET', '/rest/api/v1/batch-jobs?size=50', H);
+  check('Ad hoc job lists use HAC\'s keys', nshList.json?.nshscript_job_list?.length >= 15 && deployList.json?.deploy_job_list?.length >= 7 && batchList.json?.batch_job_list?.length >= 5);
+  check('deploy-jobs?sub_type=Basic hides generated jobs', deployList.json?.deploy_job_list?.every((j) => !j.is_generated && !j.name.startsWith('TS_')));
+  const deployJob = deployList.json.deploy_job_list[0];
+  check('Job details have HAC\'s wizard fields', !!deployJob.software_list?.[0] && !!deployJob.basic && !!batchList.json.batch_job_list[0].members?.length && Array.isArray(nshList.json.nshscript_job_list[0].script_parameters_details));
+  const task = await req('POST', '/rest/api/v1/execution-tasks', { ...H, body: { name: `Smoke task ${Date.now()}`, job: { id: nshList.json.nshscript_job_list[0].job_id }, targets: { servers: [{ name: servers.json.server_list[0].name }] } } });
+  check('POST /execution-tasks returns execution_task_id', task.status === 201 && !!task.json?.execution_task_id && !!task.json?.job?.id);
+  const taskPut = await req('PUT', `/rest/api/v1/execution-tasks/${task.json?.execution_task_id}`, { ...H, body: { schedules: [{ once: { datetime: '2099-01-01 00:00:00' }, timezone: 'UTC' }] } });
+  check('PUT /execution-tasks stores the schedule', taskPut.status === 200 && taskPut.json?.schedules?.length === 1);
+  await req('DELETE', `/rest/api/v1/execution-tasks/${task.json?.execution_task_id}`, H);
+  const remediate = await req('POST', '/rest/api/v1/compliance-jobs/remediate-async', { ...H, body: { name: `Smoke remediation ${Date.now()}`, targets: { servers: [{ name: servers.json.server_list[0].name }] } } });
+  const remKey = remediate.json?.cache_key;
+  const remJob = await req('GET', `/rest/api/v1/compliance-jobs/remediate-async/${remKey}`, H);
+  check('compliance-jobs/remediate-async returns a key for its job', remediate.status === 200 && remJob.status === 200 && !!remJob.json?.job_id);
+  await req('DELETE', `/rest/api/v1/deploy-jobs/${remJob.json?.job_id}`, H);
+
+  const helper = await req('GET', '/hac-auto-sync.js');
+  let helperParses = false;
+  try { new Function(helper.text); helperParses = true; } catch { /* reported by the check */ }
+  check('GET /hac-auto-sync.js parses', helper.status === 200 && helperParses);
+
   const lg = await req('POST', '/services/LoginService', { raw: soap('<loginUsingUserCredential><userName>BLAdmin</userName><password>password</password><authenticationType>SRP</authenticationType></loginUsingUserCredential>'), headers: { 'Content-Type': 'text/xml' } });
   const sid = (lg.text.match(/returnSessionId>([^<]+)</) || [])[1];
   check('SOAP LoginService', !!sid);
   const ar = await req('POST', '/services/AssumeRoleService', { raw: soap('<assumeRole><roleName>BLAdmins</roleName></assumeRole>', sid), headers: { 'Content-Type': 'text/xml' } });
   check('SOAP AssumeRoleService', ar.status === 200);
   const ls = await cli('Server', 'listAllServers', [], sid);
+  // server-identities.json may rename the seeded servers, so look for a name the REST API returned.
   check('BLCLI Server listAllServers', ls.text.includes(servers.json.server_list[0].name));
   const key = await cli('NSHScriptJob', 'getDBKeyByGroupAndName', ['/Workspace/Jobs/Operations', 'Get Disk Usage - Linux'], sid);
   const dbkey = (key.text.match(/returnValue[^>]*>([^<]+)</) || [])[1];

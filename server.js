@@ -15,7 +15,7 @@ const engine = require('./lib/engine');
 const rest = require('./lib/rest');
 const soap = require('./lib/soap');
 const notify = require('./lib/notify');
-const connector = require('./lib/connector');
+const helix = require('./lib/helix-connector');
 const { iso } = require('./lib/util');
 
 const HTTPS_PORT = Number(process.env.MOCK_HTTPS_PORT || 9843);
@@ -34,7 +34,6 @@ const tunnel = { pid: null, provider: null, mode: null, url: null, host: null, p
 store.init({ reset: process.argv.includes('--reset') });
 if (store.seeded) seedHistory();
 notify.init();
-connector.init({ tunnel: () => tunnel });
 
 // --- request inspector -----------------------------------------------------
 const inspector = [];
@@ -85,7 +84,7 @@ function mockApi(req) {
   if (p === 'callbacks' && req.method === 'DELETE') { notify.log.length = 0; return { status: 200, body: { cleared: true } }; }
   let m = p.match(/^callbacks\/(\d+)\/resend$/);
   if (m && req.method === 'POST') {
-    const e = notify.resend(m[1], req.query.format || req.body?.format);
+    const e = notify.resend(m[1]);
     return e ? { status: 200, body: e } : { status: 404, body: { error: 'callback or its job run not found' } };
   }
   // Runs a catalog update now; when it finishes, its notification goes to the HAC schedule's callback URL.
@@ -97,10 +96,33 @@ function mockApi(req) {
     const job = store.job(run.job_id);
     return { status: 200, body: { run_id: run.id, end_time: iso(run.end_time), callbacks: notify.targetsFor(run).map((n) => n.url), job: job.name } };
   }
+  if (p === 'compliance-reset' && req.method === 'POST') {
+    for (const s of store.state.servers) delete s.compliance_fixed;
+    store.saveSoon();
+    return { status: 200, body: { reset: true } };
+  }
+  // Undoes patch remediation: the patches remediation runs installed become missing again, so the
+  // servers can be patched again. Body { servers: [name or id, ...] } limits it to those servers.
+  if (p === 'patches-reset' && req.method === 'POST') {
+    const want = Array.isArray(req.body?.servers) ? req.body.servers.map(String) : null;
+    const now = Date.now();
+    const restored = [];
+    for (const s of store.state.servers) {
+      if (want && !want.some((w) => w === String(s.id) || s.name === w || s.name.startsWith(`${w}.`))) continue;
+      const ids = rest.remediatedPatchIds(s.id, s.patches_reset_at || 0);
+      if (!ids.size) continue;
+      const cur = store.state.missing[s.id] || [];
+      store.state.missing[s.id] = [...cur, ...[...ids].filter((id) => !cur.includes(id))];
+      s.patches_reset_at = now;
+      restored.push({ server: s.name, missing: store.state.missing[s.id].length, restored: ids.size });
+    }
+    store.saveSoon();
+    return { status: 200, body: { restored } };
+  }
   if (p === 'reset' && req.method === 'POST') { store.reset(); seedHistory(); return { status: 200, body: { reset: true } }; }
   if (p === 'routes') return { status: 200, body: { rest: rest.listRoutes(), blcli: soap.listCommands() } };
   if (p === 'sessions') return { status: 200, body: { sessions: [...store.sessions.values()].map((s) => ({ user: s.user, role: s.role, created: iso(s.created), expires: iso(s.expires), id: `${s.id.slice(0, 8)}...` })) } };
-  if (p === 'info') return { status: 200, body: { tunnel, https_port: HTTPS_PORT, http_port: HTTP_PORT, hostnames: certHosts(), cert_file: fs.existsSync(path.join(CERT_DIR, 'mock-tssa.crt')) ? path.join(CERT_DIR, 'mock-tssa.crt') : null, version: store.settings.tssa_version } };
+  if (p === 'info') return { status: 200, body: { tunnel, helix: helix.status(), https_port: HTTPS_PORT, http_port: HTTP_PORT, hostnames: certHosts(), cert_file: fs.existsSync(path.join(CERT_DIR, 'mock-tssa.crt')) ? path.join(CERT_DIR, 'mock-tssa.crt') : null, version: store.settings.tssa_version } };
   return { status: 404, body: { error: 'unknown mock endpoint' } };
 }
 
@@ -137,7 +159,7 @@ async function onRequest(req, res) {
 
   let out;
   try {
-    out = (await connector.handle(req)) || mockApi(req) || (await rest.handle(req)) || soap.handle(req) || staticFile(req);
+    out = (await helix.forward(req)) || mockApi(req) || (await rest.handle(req)) || soap.handle(req) || staticFile(req);
   } catch (e) {
     console.error(e);
     out = { status: 500, body: rest.errBody(500, e.message, req.path) };
@@ -248,10 +270,10 @@ function isOurTunnel(st) {
   try {
     cmd = process.platform === 'win32'
       ? execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId=${Number(st.pid)}").CommandLine`], { encoding: 'utf8', windowsHide: true })
-      : fs.existsSync(`/proc/${Number(st.pid)}/cmdline`)
+      : fs.existsSync('/proc/self/cmdline')
         ? fs.readFileSync(`/proc/${Number(st.pid)}/cmdline`, 'utf8').replace(/\0/g, ' ')
-        // macOS has no /proc.
-        : execFileSync('ps', ['-o', 'command=', '-p', String(Number(st.pid))], { encoding: 'utf8' });
+        // macOS (and other systems without /proc): ask ps for the full command line.
+        : execFileSync('ps', ['-ww', '-o', 'command=', '-p', String(Number(st.pid))], { encoding: 'utf8' });
   } catch { return false; }
   return /cloudflared/i.test(cmd) && (st.mode === 'named' ? /--token/.test(cmd) : cmd.includes(`--url ${st.target}`));
 }
@@ -356,3 +378,4 @@ if (HTTP_PORT) {
   http.createServer(onRequest).listen(HTTP_PORT, BIND, () => console.log(`Mock TSSA HTTP  listening on http://localhost:${HTTP_PORT}   (web console)`));
 }
 console.log(`TSSA version ${store.settings.tssa_version}; ${store.state.servers.length} servers, ${store.state.catalogs.length} patch catalogs, ${store.state.jobs.length} jobs, ${store.state.runs.length} job runs. strict_auth=${store.settings.strict_auth}`);
+helix.start({ rest, httpPort: HTTP_PORT });

@@ -16,7 +16,7 @@
 
 .EXAMPLE
   .\start-mock.ps1
-  .\start-mock.ps1 -NewTunnel -ConnectorDir C:\Users\cody\helix-tsa-connector-setup\mock-tssa-connector
+  .\start-mock.ps1 -NewTunnel -ConnectorDir C:\path\to\connector
 #>
 param(
   [switch]$NewTunnel,

@@ -1,42 +1,28 @@
 # Mock TSSA – TrueSight Server Automation emulator for Helix Automation Console
 
-> Unofficial test tool. It isn't made, endorsed or supported by BMC. It holds only fake servers and
-> fake data. While the tunnel is on, its address is public and it uses default credentials, so keep
-> it to test use.
-
-A self-contained, zero-dependency Node.js service that pretends to be a TrueSight Server
-Automation (TSSA) 26.3 application server. Point the HAC **Server Automation Connector**
-(`tssa-connector`) at it and you get servers, Windows/Linux patch catalogs, NSH scripts,
-BLPackages, jobs and job runs with realistic, streaming job logs, without a real TSSA install.
+> Unofficial test tool. It isn't made, endorsed or supported by BMC. It holds only fake servers and fake
+> data. While the tunnel is on, its address is public and it uses default credentials, so keep it to test use.
 
 ## Quick start
 
 You need [Node.js 18 or later](https://nodejs.org).
 
 - **Windows:** double-click `start-windows.bat`.
-- **macOS:** Control-click `start-macos.command` and choose **Open**, or run `bash start-macos.command`
-  in Terminal.
-- **Any system:** run `node start.js`. Add `--no-tunnel` to stay local, or `--no-browser` to skip
-  opening the console.
+- **macOS:** Control-click `start-macos.command` and choose **Open**, or run `bash start-macos.command` in Terminal.
+- **Any system:** run `node start.js`. Add `--no-tunnel` to stay local, or `--no-browser` to skip opening the console.
 
-If a mock is already running (for example an older copy), the launcher stops it and starts this copy
-instead. The Cloudflare tunnel keeps running, so the Host Name in HAC stays the same. Add `--keep` to
-leave the running mock as it is.
+The first run downloads `cloudflared`, starts the mock and opens `http://localhost:9842`. The window shows the
+Host Name to enter in HAC. Press Ctrl+C there to stop. Default sign-in: `BLAdmin`, role `BLAdmins`, password
+`password`.
 
-The first run downloads `cloudflared` into `bin/`, starts the mock and opens `http://localhost:9842`.
-The window shows the Host Name to enter in HAC. Press Ctrl+C there to stop the mock (the tunnel keeps
-running so the next start reuses its URL; `node server.js --stop-tunnel` stops it). Default sign-in:
-`BLAdmin`, role `BLAdmins`, password `password`.
-
-The [project site](https://cody-helixops.github.io/TSSAMockServer/) has a walkthrough.
-
-**Connecting a HAC tenant?** Follow [INSTALL.md](INSTALL.md), a step-by-step guide from a clean
-Windows machine to HAC importing the mock's servers and catalogs. The console's **HAC Connector**
-page (`http://localhost:9842/#connector`, Windows, from the mock's own machine only) does the
-connector part in one click: it installs Java if needed, adds the hosts-file entry, configures the
-HAC connector, and downloads and starts it.
+The [project site](https://cody-helixops.github.io/TSSAMockServer/) has a walkthrough and a status table.
 
 ## About
+
+A self-contained, zero-dependency Node.js service that pretends to be a TrueSight Server
+Automation (TSSA) 26.3 application server. Point the HAC **Server Automation Connector**
+(`tssa-connector`) at it and you get servers, Windows/Linux patch catalogs, NSH scripts,
+BLPackages, jobs and job runs with realistic, streaming job logs, without a real TSSA install.
 
 | Listener | Default | Serves |
 |---|---|---|
@@ -59,10 +45,10 @@ HAC connector, and downloads and starts it.
   - Each catalog has containers (All, Critical and Important, Monthly). A catalog update job
     adds new patches and marks some servers as missing them.
 - **Depot.**
-  - 9 NSH scripts that produce real-looking output (df, Get-PSDrive, health checks, chrony,
+  - 13 NSH scripts that produce real-looking output (df, Get-PSDrive, health checks, chrony,
     w32tm, and others).
   - 7 BLPackages, software packages (MSI/RPM), depot files, and 4 compliance templates.
-- **28 jobs.**
+- **45 jobs.**
   - Patching jobs: analysis only, and analysis plus remediation.
   - NSH script jobs, BLPackage deploy jobs, file deploy, compliance, snapshot, and a batch job
     (health check → patch → validate).
@@ -85,17 +71,17 @@ or `npm run reset` to reseed it.
 
 ## Run it
 
-Requires Node.js 18 or later. There are no npm dependencies. The launchers in **Quick start** are
-the easiest way. To run the server directly instead (it uses `cloudflared` from `bin/` or PATH):
+Requires Node.js 18 or later. There are no npm dependencies.
 
 ```bash
+cd mock-tssa
 node server.js
 ```
 
 Then open `http://localhost:9842/`, or `https://<host>:9843/` and accept the self-signed
 certificate.
 
-On Windows, `start-mock.ps1` starts it in the background instead of in a window. It starts the mock (hidden, logging to
+On Windows, `start-mock.ps1` does all of this in one step. It starts the mock (hidden, logging to
 `data/mock-console.log`) if it isn't already running, waits for the Cloudflare tunnel, checks that
 the public URL reaches the mock, opens the console, and prints the URL (the host name is also
 copied to the clipboard):
@@ -133,7 +119,6 @@ The mock has three built-in users. Users you add in **Settings** are merged with
 |---|---|---|
 | `BLAdmin` | `BLAdmins`, `RBACAdmins` | `password` |
 | `HACService` | `BLAdmins` | `password` |
-| `Liam` | `BLAdmins` | `password` |
 
 - `POST /rest/api/v1/sessions` with `"authentication_type": "RSSO"` succeeds for any configured user without checking the password, because RSSO carries an SSO token the mock does not validate. With strict auth on, unknown RSSO users are rejected.
 - With strict auth off, a session id the mock never issued (16+ characters of letters, digits, `_` or `-`) is accepted as `BLAdmin`/`BLAdmins` instead of returning `401`. The HAC connector caches session ids and validates them with `GET /rest/api/v1/sessions`.
@@ -191,8 +176,10 @@ the mock only needs to be reachable **from the connector host** on port 9843.
    ```powershell
    keytool -importcert -noprompt -alias mock-tssa -file certs\mock-tssa.crt -keystore "<JAVA_HOME>\lib\security\cacerts" -storepass changeit
    ```
-5. **Fill in the connector in HAC.** Go to **Configuration → Connectors → Server Automation
-   Connector → Edit**:
+5. **Configure the connector in HAC, before you download or run it.** Go to **Configuration →
+   Connectors → Add a Connector**, choose the Server Automation Connector type and click **Create**.
+   For a connector that already exists, use **Action → Edit** instead. With a Cloudflare tunnel, the
+   Host Name is the tunnel host and the port is `443`:
 
    | HAC field | Value |
    |---|---|
@@ -206,8 +193,10 @@ the mock only needs to be reachable **from the connector host** on port 9843.
    | TSSA Properties | e.g. `ENVIRONMENT,APPLICATION,LOCATION,SUPPLIER` |
    | Collection Mode | `5` minutes or more |
 
-6. **Watch it connect.** Open the console's **API Inspector**. Every call the connector makes
-   shows up there.
+6. **Download and run the connector.** Unzip the package HAC gives you for this connector on a
+   machine with Java, then run `run.bat` (Windows) or `run.sh` (macOS or Linux).
+7. **Watch it connect.** The connector shows **Running** under Configuration → Connectors. Open the
+   console's **API Inspector**. Every call the connector makes shows up there.
 
 > ⚠️ **Re-pointing an existing connector.** BMC documents that switching the TSSA connector to an
 > application server that is not part of the same load balancer or DR set **duplicates asset data**
@@ -228,27 +217,17 @@ The mock does the same:
 
 - When HAC saves a schedule that has a callback URL, the mock runs a catalog update straight away
   (setting `update_on_schedule_save`).
-- When a catalog update or a job run starts and finishes, the mock POSTs the job run as TSSA's REST
-  API describes it (the `TSSAJobRun` model in the connector's `bsa-connector-common` library):
-  `{object_type: {id, name}, job_run: {job_run_id}, job: {job_id, job_version}, start_time, end_time,
-  has_errors, has_warnings, is_cancelled, is_reset, progress_status: RUNNING|COMPLETE|FAILED, is_reboot}`.
-  The connector passes the body to HAC's `/api/v2/policies/notify` unchanged. Earlier formats are
-  kept: set `notify_format` to `"array"` or `"object"`, or open a callback on the Callbacks page and
-  use **Resend as** to try one. Jobs pick
-  up a callback URL from `notifications.notification_url` in their create or execute body.
-- Like a real TSSA server, it posts to the callback's own host, `tssa.connector.bmc.com` or
-  `tssa.connector.helixops.ai` depending on the HAC version, so the hosts file on the mock's machine
-  must map **both** names to the machine running the connector:
-
-  ```
-  <connector machine IP>  tssa.connector.bmc.com tssa.connector.helixops.ai
-  ```
-
-  The HAC Connector page writes this line (with 127.0.0.1 when the connector runs on the same
-  machine). The port comes from the `connector_url` setting, which Set up keeps in step with the
-  connector's `server.port` (443 or 8443). If the name doesn't resolve or answer, the mock falls
-  back to `connector_url` itself. Set `connector_route` to `"direct"` to always use `connector_url`.
+- When a catalog update or a job run starts and finishes, the mock POSTs
+  `{jobId, jobRunId, jobName, jobType, progressStatus: RUNNING|COMPLETE|FAILED, status, catalogId,
+  startTime, endTime}` to the callback URL. Jobs pick up a callback URL from
+  `notifications.notification_url` in their create or execute body.
+- It sends `tssa.connector.*` URLs to the `connector_url` setting (default
+  `https://localhost:8443`) instead, so no hosts-file entry is needed.
 - It retries as the URL's `retry_count` and `retry_pause` ask.
+- While the real connector (the Java process from the zip) listens on its `server.port`, the mock's
+  built-in Helix worker stands by, because two workers with one worker id race for requests. Callbacks
+  then go to the real connector's `/forward` (`https://127.0.0.1:<port>`). When it stops, the built-in
+  worker takes over within 30 seconds.
 
 The console's **Callbacks** page shows each post with its payload and HAC's response, and lets you
 resend it. `POST /mock/catalogs/{id}/update` starts a catalog update by hand.
@@ -271,6 +250,168 @@ returns those shapes to TSSA clients (requests without the console's `x-mock-ui`
 Only Windows catalogs were captured. Linux containers (`{errata}`) and patches (`{rpm}` /
 `{debian_package}`) follow the same pattern but are guesses.
 
+### Patch policies in HAC
+
+Run a policy with **Execute Now**. About 50 seconds after the run finishes, HAC reads the results by
+itself, as it does with a real TSSA (no **Sync** needed). It then shows the scan run, each asset's
+status, its logs and its missing patches, and fills the dashboard's Patch tab. This works because the
+mock's run-finished notification now matches a real TSSA's (`lib/notify.js`): `COMPLETE` is
+`{"name":"COMPLETE","id":4,"description":"Completed"}` (id 2 is `RUNNING`), and a patching run also lists
+its analysis child run (job type 7016 `RPM Linux Patch Analysis Job` on Linux).
+
+The Missing, Installed and Scanned counts per asset in **Scan Run Results** come from `analysis.servers` in
+the run's `GET .../results` reply, copied from a real TSSA 26.3. Each server starts from a fixed made-up
+installed count (32 to 54 for Windows, 1,350 to 1,510 for Linux, like the installed RPMs a real scan
+reports). Patches a remediation run installs are added to it, so the next scan shows more installed and
+fewer missing. The patch types follow the job's catalog: Windows scans report `114 Hotfix Windows
+Installable`, Linux scans `68 RPM Installable` with container type `0 Unknown`, as a real RPM Linux
+Patching Job does. An asset with missing patches shows as
+**warning**. HAC counts only assets without warnings as "scanned", as it does with a real TSSA.
+
+HAC's **Installed** and **Scanned** per asset are `installed_patch_count` and missing + installed from
+`analysis.servers`, as seen on a real TSSA (3885: Linux run 4800 shows 1,493 installed, the same as the
+TSSA summary). For policies whose OS vendor is **Red Hat**, HAC instead takes Installed from
+`installed_patch_count_using_catalog` ("installed using catalog") and shows 0 if it is 0 (tested
+2026-12-03: RHEL 9 run 2003531 showed 0, run 2003558 with the field set showed 5,870). So for Red Hat
+and Oracle Linux catalogs the mock sets it to the installed count, and also reports errata counts in
+`containers` (type `5103 Red Hat Errata`). HAC ignores them if the reply has anything besides `id`, `analysis` and `remediation`, so
+the mock's own `results` list is only sent to the mock console. The patch list also carries `INSTALLED`
+rows for remediated patches, as a real TSSA lists installed catalog patches.
+
+To patch the same servers again, click **Undo patch remediation** on the console's Settings page: every
+patch a remediation run installed becomes missing again, and installed counts drop back. For only some
+servers, `POST /mock/patches-reset` with `{"servers": ["name or id", ...]}`. Run a scan (Execute Now in
+HAC) afterwards so HAC sees the missing patches.
+
+To install patches, create a remediation operation (dashboard **Remediate**, or **Create Operation**), then
+use **Execute Now** on it. HAC schedules the job about 90 seconds ahead. When the run has finished, click
+**Sync** on the operation to bring in the results.
+
+To skip clicking **Sync**, open **HAC Auto-Sync** in the mock console and follow the steps there. You paste
+a script into the console of your signed-in HAC tab, and it calls Sync every 30 seconds on patch policies and
+patching operations with a TSSA job (a job name starting `TS_`) and on compliance scan policies. Keep that tab open. Reloading HAC stops
+the script, and it stops by itself after 8 hours. A Sync with nothing new costs one `GET jobruns` per policy
+on the mock, so expect about 8 extra lines a minute in the API Inspector. Each Sync also updates the
+operation's `modified_at` in HAC.
+
+The script is [public/hac-auto-sync.js](public/hac-auto-sync.js). HAC's content security policy blocks both
+loading it from the mock and calling the mock from the page, so it has to be pasted, and it can't wait for a
+"run finished" signal.
+
+Compliance works the same way. Create a policy under **Manage > Compliance Scan Policies**, use **Execute
+Now**, then **Sync**. HAC then shows the scan run, each asset's rule counts, the rules for an asset, the logs
+and the dashboard's Compliance tab. If a Sync fails on a run, HAC keeps that half-read run and won't read it
+again, so the next attempt needs a new run.
+
+To remediate compliance, select the policy on the dashboard's Compliance tab, click **Remediate** and finish
+the wizard. HAC creates the job through `remediate-async` and waits for the mock's `notifyop` callback, which
+takes a few seconds. Then use **Execute Now** and **Sync**. The servers that were fixed scan as fully compliant
+from then on. To demo it again, click **Undo compliance remediation** under Settings in the mock console.
+
+Ad hoc jobs are under **Create Operation > Adhoc Job Selections**: NSH Script (15 jobs), Deploy (7) and Batch (5).
+Pick a job and a "Save Job in" folder. HAC makes an execution task from it and schedules Execute Now about 90
+seconds ahead. Jobs added to the seed reach an existing data file at start-up, without a reset.
+
+What HAC reads, and where each shape comes from:
+
+| Call | HAC needs | Source |
+|---|---|---|
+| `PATCH /patching-jobs/{id}` | `schedule_id`. Without it HAC returns 400 with `message` as the error | BMC "Examples of REST APIs", then tested |
+| `GET .../jobruns` | `job_run`, `job`, `schedule_id`, `role_executed`, `user_executed`, `YYYY-MM-DD HH:mm:ss.SSS` times, lowercase `progress_status` | BMC "Examples of REST APIs" |
+| `GET .../jobruns/{id}/results` | `analysis.patches.missing`, `analysis.scanned_machines` | BMC "Examples of REST APIs" |
+| `GET .../results/analysis` | `patch_list`. Each row needs an uppercase `patch_status` and a severity of Info, Low, Medium, High or Critical | Tested against HAC |
+| `GET .../results/analysis/servers/` | `list`. `has_errors` and `progress_status` decide each asset's result. With no rows HAC marks the run FAILED | Tested against HAC, bean `TSSAResultResponse` |
+| `GET .../jobruns/{id}/events` | `job_run_events` | Tested against HAC |
+| `GET .../results` on a patching run | `analysis` with `patches` and `containers` (`missing`, `installed`), `scanned_machines`, `not_scanned_machines`, `servers[]` (`id`, `name`, `missing_patch_count`, `installed_patch_count`, container counts) and `failed_servers[]`. HAC's per-asset counts come from `servers` | Real TSSA 26.3 reply, then tested |
+| `GET .../results/analysis/servers/` | `list` of `TSSAJobRunResult` rows with `object_type` 7001 (Windows) or 7017 (Linux), `exit_code`, and `has_warnings` true when patches are missing (asset status "warning") | Real TSSA 26.3 reply, then tested |
+| `POST /groups/{job or depot}` | `{ "group": { id, name, path } }`. A flat group fails with "Error while creating Group", whatever the status | Tested against HAC |
+| `GET .../results/remediation` and `.../results/remediation/servers/` | `list` of per-server results (bean `TSSAJobRunResult`) | Tested against HAC |
+| `PUT /patching-jobs/{id}` | The job's `schedules`, each with an `id`. Execute Now on an operation sends `{ once: { datetime }, timezone }`, and the server runs it then | BMC "Examples of REST APIs", then tested |
+| `POST /compliance-jobs/remediate-async` | Any 200, then a `POST` of the job object to `callback_url` (`/api/v2/policies/notifyop`). Any other body sets the operation to `CREATION_FAILED`. HAC then runs it through `deploy-jobs` and reads its runs through `compliance-jobs` | Bean `ComplianceRemediationJob`, then tested |
+| `GET .../results?size=0` on a deploy, NSH or batch run | `list` and `total_records`, with `size=0` meaning all rows | Bean `TSSAResultResponse`, then tested |
+| `GET /nshscript-jobs`, `/deploy-jobs`, `/batch-jobs` | The wizard reads `nshscript_job_list`, `deploy_job_list` or `batch_job_list`, not `jobs` | HAC's page code |
+| `GET /{type}-jobs/{id}` | `targets.server_groups`, `script_parameters_details`, deploy `software_list[0]` and `basic`, batch `members` | HAC's page code, bean `BatchJob` |
+| Deploy `software_list[0].properties` (and `local_properties`) | HAC's wizard shows `properties` (`name`, `description`, `value`) as "Configure Script Parameter". The BLPackage's local properties (bean `BLPackageParamDetails`: `name`, `value`, `data_type`, `required`, `editable`, `description`). Items use them as `??NAME??`. Set in `ADHOC_BLPACKAGES` in `lib/seed.js` (e.g. Notepad++) | Connector jar `bsa-connector-common` |
+| Execution task `overridden_bl_package_props` | `[{ name, value }]` with `is_overridden_bl_package_props` (bean `BLDeployExecutionTask`). The mock logs every execution-task body as `[execution-task]` and applies the values to the run (job log: `Property NAME = ...`) | Connector jar, not yet seen from HAC |
+| `POST` and `PUT /execution-tasks` | Reply with `execution_task_id`. `POST` carries `job: { id }`, and `PUT` carries the Execute Now schedule | Bean `ExecutionTask`, then tested |
+| `POST /compliance-jobs` | Reads `templates: [{ id }]`. Without a match the mock answers 404 "Template not found", which HAC shows as the error | Tested against HAC |
+| `GET .../results/servers/` on a compliance run | `list`, one row per server with `id`, `name`, `compliant_rules`, `non_compliant_rules` and `indeterminate_rules`. With no rows HAC marks the run FAILED | Bean `ComplianceJobRunSummaryByTarget`, then tested |
+| `GET .../results/rules` | `list`, a flat list of rule rows with `server_id`, `server_name`, `rule_id`, `rule_name` and `status`. HAC groups them by server, and a server with no rows fails the Sync. `status` must be `compliant`, `noncompliant` or `indeterminate`. HAC's error message lists `NON_COMPLIANT`, but it rejects that spelling | Tested against HAC |
+
+`results/analysis` and `results/analysis/servers/` have no published sample. HAC reads them in the
+background, so a failure in either doesn't show as an error: assets or the dashboard just stay empty.
+
+Known gaps:
+
+- **Results don't arrive by themselves (fixed 2026-12-03 for patch policies).** Patch policy runs now
+  fetch their results without Sync (see Patch policies above). The text below is the earlier state.
+  `POST /api/v2/policies/notify` returned an empty 500, also through
+  the real connector, so **Sync** was needed after each run. Until then an executed operation still shows
+  as not scheduled. The mock can't call Sync itself, which is why HAC Auto-Sync runs in your browser: HAC's
+  Sync needs a console session with a TSSA site, and only a browser sign-in gets one. With a Helix access key, `verify-context` answers
+  "Login to TSSA Connector failed." without calling the mock, and Sync fails on `getActiveSite()`. Through
+  the connector's `/forward`, Sync fails with "Connector not found for connectorID :null".
+- **HAC gets at most 250 patch rows per run.** With more than about 256 rows in one `results/analysis`
+  response, HAC's patch report stops updating with no error, and HAC never asks for a second page. A
+  Windows run has about 350 rows, so the mock sends the first 250, shared across the servers with the
+  most severe patches first. The dashboard and asset lists show that subset; the mock console shows all.
+- **Installed patch counts are partly made up.** Each server starts from a fixed base number, plus the
+  patches remediation runs installed on it. The missing counts are real.
+- **Daily, weekly and monthly schedules don't run.** The mock only runs `once` schedules, so a compliance
+  policy set to "Daily at 22:00" saves and shows that schedule but runs only with **Execute Now**.
+- **An asset's rule list is a sample.** An asset reports counts out of the template's full rule total (212
+  for CIS Windows), but its rule list shows only the mock's sample rules (7 on Windows), so the two don't add up.
+- **Ad hoc Deploy operations need a Sync after the run (fixed 2026-12-02).** HAC learns about the run from
+  TSSA's job notification: the run-started notification creates the operation run (status In Progress, with
+  the job log), and **Sync** then reads the results and sets **Success**. Without an accepted notification,
+  Sync fails with "Index 0 out of bounds for length 0", because the operation has no run yet. That is what
+  happened before: the mock's notification body was wrong and HAC answered 500. The same error appeared with
+  a real TSSA in another tenant, because its connector listened on 9443 and every notification to
+  `tssa.connector.bmc.com:443` was refused. The mock now sends TSSA's real body (`lib/notify.js`, from
+  `JobRunStatusNotificationImpl` in `bladelogic_infra.jar`), including `executionTaskId`, the execution task
+  HAC created. With a real TSSA the operation turns Success without a Sync; on the mock the run-finished
+  notification gets a 200 but doesn't finish the run yet (the `progressStatus` value is still unconfirmed),
+  so click **Sync** once the run is done.
+  Earlier notes, kept for reference: Ad hoc NSH operations failed the same way.
+  Workaround, confirmed 2026-12-02: a Batch operation wrapping the deploy job ("Install Notepad++ 8.9.9.1")
+  reaches **Success** after Sync. HAC reads the member deploy run and results, then `batch-jobs/.../jobruns`,
+  stays SYNCING for about a minute, reads `batch-jobs/.../jobruns/{run}` and marks it Success. HAC shows no
+  parameter fields for batch operations, so the member deploy job runs with its package defaults.
+  Also on 2026-12-01 an ad hoc NSH operation ("Install Notepad++ 8.9.9.1 - Windows") failed the same way after its
+  run had finished, also with an asset group as target (so the `[""]` HAC stores as `asset_options.assets` for a
+  single asset is not the cause). The run itself takes HAC's parameter values (`overridden_script_params`).
+- **The synchronous `POST /compliance-jobs/remediate` is a stub.** It only starts a deploy job. HAC uses
+  `remediate-async`.
+- **Remediation really removes patches.** A successful run clears the servers' missing patches, as on a real
+  server, so another run has nothing to deploy and its results show no assets.
+- **The dashboard keeps older patches for failed assets.** An asset that fails in the latest run keeps its
+  patches from the run before, so dashboard totals can be a little above the latest run's.
+
+### Business services (Top 10 Services at Risk)
+
+HAC takes services from BMC Discovery, not from TSSA. A managed asset only counts toward a service when
+Discovery knows the same host. The `*.mock.lab` servers don't exist in Discovery, so the Patch dashboard's
+"Top 10 Services at Risk" stays empty.
+
+`server-identities.json` gives mock servers the name and IP address of hosts Discovery already knows. It
+is keyed by the mock's original short name (for example `win-web-01`). Pick hosts from HAC's
+**Assets > Discovered Assets** export that have a service and the same OS family as the mock server, so
+the patch catalog still fits.
+
+- The mapping is applied at start-up and after a reset.
+- **Each name gets its own server id.** HAC keeps matching an asset by the name it first saw for that
+  id. A server renamed under the same id keeps its HAC asset, but HAC then drops its patch results
+  (Missing Patches stays 0) and never links it to the Discovery host. With a new id, HAC creates a fresh
+  asset under the new name. Jobs, groups, run history and missing patches move to the new id.
+- To undo it, remove an entry (or the file) and restart. The server gets its `*.mock.lab` name and its
+  original id back. Switching back to a name later reuses the id it had before.
+- HAC links a Discovery host to a TSSA asset by short host name (the IP may differ) and then shows the
+  host as ENROLLED with a TSSA Asset Name. After the connector has collected the new ids, run
+  **Evaluate now** on the Discovery connector in HAC.
+- `MOCK_IDENTITIES=<path>` uses a different mapping file.
+- After a restart, let the connector collect again, run **Evaluate now** on the Discovery connector,
+  then run a patch policy and **Sync** in HAC.
+
 ### Real patch content and CVEs (for HAC vulnerability automapping)
 
 HAC maps scanner vulnerabilities to patches by CVE, so the catalogs are built from real vendor
@@ -291,56 +432,6 @@ advisories with their real CVE ids:
 `hac_unmatched` in `real-content.json` lists the HAC CVEs no OS catalog fixes. These include
 network and protocol findings, appliances such as ESXi, FortiOS, IOS XE and NetScaler, and the
 generic "Other" findings.
-
-### Services at risk and risk owners
-
-HAC takes **business services** from its Discovery connector, not from TSSA. Three links have to
-exist before the Patch dashboard's Top 10 Services at Risk shows anything:
-
-1. Service to host: the Discovery service model lists the host.
-2. Host to TSSA asset: HAC links a discovered host to a TSSA managed asset by short host name. Case
-   and domain don't matter, and the IP doesn't have to match. A linked host shows as `ENROLLED`
-   with a TSSA Asset Name on Assets > Discovered Assets.
-3. Asset to patches: a patch policy run and Sync create missing-patch records on the asset.
-
-`config/server-names.json` gives the mock servers the names of Discovery hosts that belong to the
-demo tenant's Apex services. To use other hosts, put your own map in `data/server-names.json` (or
-`server-identities.json` in the mock's folder), which wins over the one in `config/`. An entry is
-either a host name or `{ "name": ..., "ip_address": ... }`:
-
-```json
-{
-  "win-web-01": "<discovered host>",
-  "rhel-web-01": { "name": "<discovered host>", "ip_address": "10.1.2.3" }
-}
-```
-
-HAC keeps matching a TSSA asset by the first name it saw for that server id, so a renamed server
-also gets a **new server id**. Its missing patches, groups, job targets and run history move with
-it. Each mock server and host name pair keeps its own id across restarts, and removing an entry
-gives the server back its `*.mock.lab` name and original id. Don't switch a server back and forth
-between names.
-
-After changing the map:
-
-1. Restart the mock and let the TSSA connector collect (or run it now from Configuration >
-   Connectors). Managed Assets shows new assets under the new names. The old ones stay for a while
-   with 0 missing patches; they're leftovers.
-2. On the Discovery connector, choose Action > Evaluate now.
-3. Run the patch policies and Sync. Windows and Linux need their own policies, and a policy that
-   targets individual assets needs them selected again. The HAC Connector page's **Create and run
-   patch policies** button does this: one policy per catalog, each targeting that catalog's smart group.
-4. Check that Discovered Assets shows a TSSA Asset Name, Managed Assets shows missing patches, and
-   the dashboard lists the services. Set the failure rate to 0 on the console's Settings page while
-   testing (by default 8% of targets fail), and note that `win-app-03` always fails (its agent is
-   down on purpose).
-
-The mock server names are listed on the console's Servers page. In HAC, the hosts behind each
-service appear under Dashboard > Vulnerability > Top 10 Services at Risk > Impacted Assets.
-
-The **risk owner** is the role that owns the server: its ACL role and `ROLE_CREATED`. The mock
-spreads servers over Engineering, Database Mgmt., Servers, Network Management and Administrator. Set
-an `OWNER_ROLE` server property to choose another role for a server.
 
 ### When the connector calls something the mock doesn't implement
 
@@ -382,21 +473,33 @@ Implemented commands include `Server listAllServers`, `Server listServersInGroup
 ## Layout
 
 ```
-start.js              Launcher: downloads cloudflared if needed, starts the mock, opens the console
-start-windows.bat     Windows launcher (double-click); runs start.js
-start-macos.command   macOS launcher (Control-click → Open); runs start.js
-start-mock.ps1        Windows: starts the mock in the background, new tunnel, connector host update
-server.js             HTTP/HTTPS listeners, TLS cert generation, request inspector, console control API (/mock/*)
-lib/seed.js           Seed data: servers, groups, depot, patch catalogs, jobs
-lib/store.js          State, persistence (data/), sessions, settings
-lib/engine.js         Job run simulator: timelines, log messages, results, side effects
-lib/rest.js           TSSA REST API (/rest/api/v1|v2)
-lib/soap.js           BLCLI SOAP web services
-lib/notify.js         Job callbacks to HAC's notification URLs
-lib/connector.js      HAC Connector page: Java, hosts file, HAC sign-in, connector download and start,
-                      catalogs and patch policies in HAC
-public/               Web console (vanilla JS)
-tools/                capture-real-tssa.ps1, fetch-real-content.js
-test/smoke.js         End-to-end smoke test
-INSTALL.md            Step-by-step setup with a HAC tenant
+server.js        HTTP/HTTPS listeners, TLS cert generation, request inspector, console control API (/mock/*)
+lib/seed.js      Seed data: servers, groups, depot, patch catalogs, jobs
+lib/store.js     State, persistence (data/), sessions, settings
+lib/engine.js    Job run simulator: timelines, log messages, results, side effects
+lib/rest.js      TSSA REST API (/rest/api/v1|v2)
+lib/soap.js      BLCLI SOAP web services
+public/          Web console (vanilla JS)
+test/smoke.js    End-to-end smoke test
 ```
+
+## Local version and upstream (merged 2026-12-02)
+
+This folder is based on the 5 Nov 2026 download (upstream commit `627ba0f`) plus local customizations.
+Upstream (github.com/Cody-HelixOps/TSSAMockServer, `main` at `2fb4415`) replaced its code with a separate
+line of development on 30 Nov (`2f3d571`) that lacks parts this setup uses (PUT /execution-tasks and
+scheduled task runs for HAC "Execute now", group members, compliance remediate-async, several result
+formats) and tracks renamed servers differently (`server_identity_ids`), which would rename the servers
+in an existing `data/state.json`. So upstream was not copied over; these changes were ported instead:
+
+| Upstream commit | Ported as |
+|---|---|
+| a95eec8 job notifications | `lib/notify.js`: payloads are an array of runs with `progressStatus: {id, name}`, which the connector's `Forward.handleResponse` parses (`notify_progress_string: true` in settings restores the string form) |
+| a95eec8 lib/content.js | `lib/seed.js`: scripts Collect Logs, Set Service Startup Type; NSH jobs Clear Temp Files - Linux, Collect Logs - Linux, Disable Print Spooler, Check Certificate Expiry - All, Restart Service - Linux sshd; packages and deploy jobs 7-Zip 26.00, Google Chrome 143, Nginx 1.28, Zabbix Agent 2 7.4; local properties for the seeded packages; descriptions for seeded script parameters |
+| ac774c6 catalog groups | `syncCatalogGroups`: smart group `<catalog> Servers` per patch catalog |
+| ddcfb5b owner roles | `lib/rest.js` `ownerRoleOf`: server ACL / ROLE_CREATED from owner roles (Risk Owner in HAC); GET /roles lists them |
+| b884c41 launcher | `start.js` stops an already running mock and starts this copy (`--keep` leaves it) |
+
+Not ported: the HAC Connector setup page (`lib/connector.js`), hosts-file callbacks (`2fb4415`), upstream's
+server-name map (`config/server-names.json`, different Discovery hosts). The pre-merge copy is in
+`../backup-before-upstream-merge-20261202-1233`.
