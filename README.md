@@ -155,6 +155,33 @@ node test/smoke.js https://localhost:9843
 
 ## Connecting Helix Automation Console
 
+### The quick way: the console's HAC Connector page
+
+Open **http://localhost:9842/#connector** in a browser on the mock's machine (requests through the
+tunnel are refused). Enter the Helix URL and your Helix sign-in (user name and password, or an access
+key), check the install folder, and click **Set up and start connector**. It logs each step:
+
+1. **Java.** Finds an Eclipse Temurin (AdoptOpenJDK) runtime, version 17, 21 or 25, or installs
+   `EclipseAdoptium.Temurin.21.JRE` with winget.
+2. **Hosts file.** Adds `127.0.0.1 tssa.connector.bmc.com tssa.connector.helixops.ai` (Windows asks
+   for administrator approval). Use the connector machine's IP if the connector runs elsewhere.
+3. **HAC sign-in.** Credentials stay in the mock's memory and are never written to disk.
+4. **HAC connector.** Finds or creates the tenant's Server Automation connector and sets its TSSA
+   host to the tunnel, port 443, `BLAdmin`/`BLAdmins`, SRP (the same as Edit → Update).
+5. **Package.** Downloads the connector into the install folder (default `mock-tssa\connector`),
+   stops any other copy on this machine, and starts it. The mock then sends job callbacks to it,
+   and the built-in Helix worker (`lib/helix-connector.js`) stands by while it runs.
+6. **Catalogs.** Adds each mock catalog HAC doesn't have yet and waits until HAC shows it Complete.
+7. **Patch policies.** Creates `Mock TSSA - <catalog>` for each catalog without a policy, targeting
+   `/Servers/Smart Groups/<catalog> Servers`, runs it, and syncs the results.
+
+Untick **Then add the mock catalogs…** to stop after step 5. While signed in, **Add catalogs to HAC**
+and **Create and run patch policies** run steps 6 and 7 on their own. The page also has Start, Stop,
+Restart and **Point at current tunnel** buttons, and shows the connector log with credentials masked.
+`connector/` is git-ignored because it holds the connector's HAC credentials.
+
+### The manual way
+
 The on-prem `tssa-connector` (Java) makes outbound HTTPS calls to the TSSA application server, so
 the mock only needs to be reachable **from the connector host** on port 9843.
 
@@ -500,6 +527,6 @@ in an existing `data/state.json`. So upstream was not copied over; these changes
 | ddcfb5b owner roles | `lib/rest.js` `ownerRoleOf`: server ACL / ROLE_CREATED from owner roles (Risk Owner in HAC); GET /roles lists them |
 | b884c41 launcher | `start.js` stops an already running mock and starts this copy (`--keep` leaves it) |
 
-Not ported: the HAC Connector setup page (`lib/connector.js`), hosts-file callbacks (`2fb4415`), upstream's
+The HAC Connector setup page (`lib/connector.js`) was added back on 4 Dec. Not ported: hosts-file callbacks (`2fb4415`), upstream's
 server-name map (`config/server-names.json`, different Discovery hosts). The pre-merge copy is in
 `../backup-before-upstream-merge-20261202-1233`.
