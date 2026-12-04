@@ -436,6 +436,15 @@ the patch catalog still fits.
   host as ENROLLED with a TSSA Asset Name. After the connector has collected the new ids, run
   **Evaluate now** on the Discovery connector in HAC.
 - `MOCK_IDENTITIES=<path>` uses a different mapping file.
+- **`missing_cves`** on an entry, as `{ "CVE-…": "<package>" }` or `["CVE-…"]`, makes that server
+  report a patch for each CVE as missing, so HAC can map the vulnerability on that host to a
+  remediation. If the server's catalog has no patch for a CVE (for example without
+  `data/real-content.json`), a vendor-style advisory for the package is added to the catalog. Example:
+  `rhel-db-02` is `vl-pun-domdv638` (Apex-Online, Red Hat 8), missing a php erratum for the PHP
+  vulnerability CVE-2026-109618 / CVE-2026-109619 (QID 383102).
+- A `data/state.json` renamed by the 30 Nov to 2 Dec version (fields `mock_name` and `orig_*`) is
+  migrated on start, so the current mapping applies. The names it used before get new ids, and their
+  old ids are listed as Decommissioned so HAC retires those assets.
 - After a restart, let the connector collect again, run **Evaluate now** on the Discovery connector,
   then run a patch policy and **Sync** in HAC.
 

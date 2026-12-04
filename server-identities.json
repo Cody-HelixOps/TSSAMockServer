@@ -1,5 +1,5 @@
 {
-  "_comment": "Gives mock servers the name and IP of a host BMC Discovery already knows, so HAC links TSSA patch results to that host's business services. Keyed by the mock's original short name. Delete an entry (or this file) and restart to restore the *.mock.lab identity. 'service' and 'discovery_os' are notes only. Source: HAC Discovered Assets export, 2026-11-30.",
+  "_comment": "Gives mock servers the name and IP of a host BMC Discovery already knows, so HAC links TSSA patch results to that host's business services. Keyed by the mock's original short name. Delete an entry (or this file) and restart to restore the *.mock.lab identity. 'service' and 'discovery_os' are notes only. 'missing_cves' ({CVE: package} or [CVE]) makes the server report a patch for those CVEs as missing, adding a vendor-style advisory to its catalog if none exists, so HAC can map that vulnerability to a remediation. Source: HAC Discovered Assets export, 2026-11-30.",
   "win-web-01":   { "name": "ais-awedr-02.asl.apexglobal.com", "ip_address": "10.204.249.166", "discovery_os": "Windows", "service": "ApexFinances.live, Email Service", "_test": "Discovery Local FQDN instead of short name" },
   "win-web-02":   { "name": "ais-baodr-01",    "ip_address": "10.40.6.101",    "discovery_os": "Windows",      "service": "ApexFinances.live, Email Service", "_test": "Discovery name with an IP no other asset has (Discovery IP is 10.202.6.101)" },
   "win-web-03":   { "name": "ais-bmadpr-01",   "ip_address": "10.202.0.110",   "discovery_os": "Windows",      "service": "ApexFinances.live, Email Service" },
@@ -15,7 +15,7 @@
   "rhel-web-03":  { "name": "ais-bladedr-01",  "ip_address": "10.204.249.154", "discovery_os": "Red Hat Enterprise Linux", "service": "ApexFinances.live, Email Service" },
   "rhel-jump-01": { "name": "mwlhosp1",        "ip_address": "10.224.154.131", "discovery_os": "CentOS Linux", "service": "Email Service" },
   "rhel-db-01":   { "name": "mwlhosp2",        "ip_address": "10.224.154.128", "discovery_os": "CentOS Linux", "service": "Email Service" },
-  "rhel-db-02":   { "name": "mwlhosp3",        "ip_address": "10.224.151.29",  "discovery_os": "CentOS Linux", "service": "Email Service" },
+  "rhel-db-02":   { "name": "vl-pun-domdv638", "ip_address": "10.40.2.28",  "discovery_os": "Red Hat Enterprise Linux", "service": "Apex-Online", "missing_cves": { "CVE-2026-109618": "php", "CVE-2026-109619": "php" }, "_test": "PHP vulnerability (QID 383102) mapped to a Red Hat php erratum" },
   "ol-app-01":    { "name": "mwlhosp4",        "ip_address": "10.224.154.82",  "discovery_os": "CentOS Linux", "service": "Email Service" },
   "ubu-k8s-01":   { "name": "agent-id-pcfdev-0", "ip_address": "10.204.11.11", "discovery_os": "Ubuntu Linux", "service": "ApexFinances.live, Email Service" },
   "ubu-k8s-02":   { "name": "apexbank",        "ip_address": "20.197.45.76",   "discovery_os": "Ubuntu Linux", "service": "Apexbanking.live" },
